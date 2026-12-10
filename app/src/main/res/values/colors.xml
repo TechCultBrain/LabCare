@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="labcare_primary">#035EA9</color>
+    <color name="labcare_secondary">#04BDAF</color>
+    <color name="labcare_surface">#FEF7FF</color>
+    <color name="labcare_on_surface">#1D1B20</color>
+    <color name="labcare_on_surface_variant">#49454F</color>
+    <color name="labcare_outline">#79747E</color>
+    <color name="labcare_outline_variant">#CAC4D0</color>
+    <color name="white">#FFFFFFFF</color>
+</resources>

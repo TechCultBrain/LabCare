@@ -1,0 +1,315 @@
+package com.example.labcare.ui.preview
+
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.tooling.preview.Preview
+import com.example.labcare.core.auth.AuthOperationResult
+import com.example.labcare.core.auth.AuthRepository
+import com.example.labcare.feature.auth.ui.ForgotPasswordScreen
+import com.example.labcare.feature.auth.ui.LoginScreen
+import com.example.labcare.feature.auth.ui.ResetPasswordScreen
+import com.example.labcare.feature.auth.ui.SignupScreen
+import com.example.labcare.feature.auth.ui.VerifyOtpScreen
+import com.example.labcare.feature.auth.ui.VerifyScreen
+import com.example.labcare.feature.auth.ui.ForgotPasswordViewModel
+import com.example.labcare.feature.auth.ui.LoginViewModel
+import com.example.labcare.feature.auth.ui.ResetPasswordViewModel
+import com.example.labcare.feature.auth.ui.SignupViewModel
+import com.example.labcare.feature.auth.ui.VerifyOtpViewModel
+import com.example.labcare.feature.cart.ui.CartScreen
+import com.example.labcare.feature.cart.ui.CartViewModel
+import com.example.labcare.data.catalog.CartRepository
+import com.example.labcare.data.catalog.CartItem
+import com.example.labcare.data.catalog.CartItemType
+import com.example.labcare.data.catalog.CheckoutReceipt
+import com.example.labcare.feature.catalog.ui.details.PackageDetailsScreen
+import com.example.labcare.feature.catalog.ui.details.TestDetailsScreen
+import com.example.labcare.feature.catalog.ui.packages.PackageListScreen
+import com.example.labcare.feature.catalog.ui.tests.TestListScreen
+import com.example.labcare.feature.catalog.ui.tests.TestCatalogViewModel
+import com.example.labcare.data.catalog.TestCatalogRepository
+import com.example.labcare.data.catalog.HomeContentRepository
+import com.example.labcare.data.catalog.AdvertisementEntity
+import com.example.labcare.data.catalog.PackageEntity
+import com.example.labcare.data.catalog.TestEntity
+import com.example.labcare.data.catalog.UserProfileEntity
+import com.example.labcare.data.catalog.UserProfileRepository
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import com.example.labcare.feature.home.ui.HomeScreen
+import com.example.labcare.feature.home.ui.HomeViewModel
+import com.example.labcare.feature.home.ui.NotificationsScreen
+import com.example.labcare.feature.home.ui.SearchScreen
+import com.example.labcare.feature.myhealth.ui.MyHealthScreen
+import com.example.labcare.feature.mytests.ui.MyTestsScreen
+import com.example.labcare.feature.profile.ui.AboutScreen
+import com.example.labcare.feature.profile.ui.HelpScreen
+import com.example.labcare.feature.profile.ui.ProfileScreen
+import com.example.labcare.feature.profile.ui.ProfileViewModel
+import com.example.labcare.feature.profile.ui.SettingsScreen
+import com.example.labcare.ui.theme.LabCareTheme
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+private object PreviewCatalogRepository : TestCatalogRepository {
+    private val previewTest = TestEntity("lipid-profile", "Lipid Profile", "", "Checks cholesterol levels.", listOf("Cholesterol", "HDL", "LDL", "Triglycerides"), 49900, "4 to 5 hours")
+    override fun observeTests(): Flow<List<TestEntity>> = flowOf(listOf(previewTest))
+    override fun observeTest(testId: String): Flow<TestEntity?> = flowOf(previewTest.takeIf { it.id == testId })
+    override fun observeSelectedTests(): Flow<List<TestEntity>> = flowOf(emptyList())
+    override suspend fun ensureSeedCatalog() = Unit
+    override suspend fun addToSelectedTests(testId: String) = Unit
+    override suspend fun removeFromSelectedTests(testId: String) = Unit
+}
+
+private fun previewCatalogViewModel() = TestCatalogViewModel(PreviewCatalogRepository)
+
+private object PreviewCartRepository : CartRepository {
+    override fun observeCartItems(): Flow<List<CartItem>> = flowOf(
+        listOf(CartItem("lipid-profile", CartItemType.TEST, "Lipid Profile", "Cholesterol • HDL • LDL", 49900))
+    )
+    override suspend fun addPackage(packageId: String) = Unit
+    override suspend fun removeItem(type: CartItemType, itemId: String) = Unit
+    override suspend fun checkout(items: List<CartItem>) = CheckoutReceipt("preview-order", 49900, "Saved on this device")
+}
+
+private fun previewCartViewModel() = CartViewModel(PreviewCartRepository)
+
+private object PreviewHomeContentRepository : HomeContentRepository {
+    private val packages = listOf(PackageEntity("wellness-basic", "Basic Wellness", "Routine health tests.", "", listOf("Lipid Profile"), 79900, "Within 24 hours"))
+    override fun observeAdvertisements(): Flow<List<AdvertisementEntity>> = flowOf(
+        listOf(AdvertisementEntity("home-wellness", "Care starts here", "Book your health tests with LabCare.", "Explore tests", "tests", "", 0))
+    )
+    override fun observePackages(): Flow<List<PackageEntity>> = flowOf(packages)
+    override fun observePackage(packageId: String): Flow<PackageEntity?> = flowOf(packages.firstOrNull { it.id == packageId })
+    override suspend fun ensureSeedHomeContent() = Unit
+}
+
+private fun previewHomeViewModel() = HomeViewModel(PreviewCatalogRepository, PreviewHomeContentRepository)
+
+private object PreviewUserProfileRepository : UserProfileRepository {
+    private val profile = UserProfileEntity(name = "LabCare Member")
+    override fun observeProfile(): Flow<UserProfileEntity?> = flowOf(profile)
+    override suspend fun ensureProfile() = Unit
+    override suspend fun saveProfile(profile: UserProfileEntity) = Unit
+}
+
+private fun previewProfileViewModel() = ProfileViewModel(PreviewUserProfileRepository)
+
+private object PreviewAuthRepository : AuthRepository {
+    private val authenticated = MutableStateFlow(false)
+    override val isAuthenticated: StateFlow<Boolean> = authenticated
+    override val shouldRememberSession: Boolean = true
+
+    override fun setShouldRememberSession(shouldRemember: Boolean) = Unit
+
+    override suspend fun signIn(
+        email: String,
+        password: String,
+        shouldRememberSession: Boolean
+    ) =
+        AuthOperationResult.Success
+
+    override suspend fun createAccount(email: String, password: String) =
+        AuthOperationResult.Success
+
+    override suspend fun sendPasswordResetEmail(email: String) =
+        AuthOperationResult.Success
+
+    override suspend fun signInWithGoogleIdToken(
+        idToken: String,
+        shouldRememberSession: Boolean
+    ) = AuthOperationResult.Success
+
+    override fun signOut() {
+        authenticated.value = false
+    }
+}
+
+@Preview(showBackground = true, name = "Login")
+@Composable
+private fun LoginScreenPreview() {
+    LabCareTheme {
+        LoginScreen(
+            onBackClick = {},
+            onLogin = {},
+            onSignup = {},
+            onForgotPassword = {},
+            viewModel = LoginViewModel(PreviewAuthRepository)
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Signup")
+@Composable
+private fun SignupScreenPreview() {
+    LabCareTheme {
+        SignupScreen(
+            onVerify = {},
+            onLogin = {},
+
+            viewModel = SignupViewModel(PreviewAuthRepository)
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Verify")
+@Composable
+private fun VerifyScreenPreview() {
+    LabCareTheme {
+        VerifyScreen(onComplete = {})
+    }
+}
+
+@Preview(showBackground = true, name = "Forgot password")
+@Composable
+private fun ForgotPasswordScreenPreview() {
+    LabCareTheme {
+        ForgotPasswordScreen(
+            onBack = {},
+            viewModel = ForgotPasswordViewModel(PreviewAuthRepository)
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Verify OTP")
+@Composable
+private fun VerifyOtpScreenPreview() {
+    LabCareTheme {
+        VerifyOtpScreen(
+            onVerify = {},
+            onResend = {},
+            onBack = {},
+            viewModel = VerifyOtpViewModel()
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Reset password")
+@Composable
+private fun ResetPasswordScreenPreview() {
+    LabCareTheme {
+        ResetPasswordScreen(
+            onPasswordReset = {},
+            onBack = {},
+            viewModel = ResetPasswordViewModel()
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Cart")
+@Composable
+private fun CartScreenPreview() {
+    LabCareTheme { CartScreen(viewModel = previewCartViewModel()) }
+}
+
+@Preview(showBackground = true, name = "Test details")
+@Composable
+private fun TestDetailsScreenPreview() {
+    LabCareTheme { TestDetailsScreen(testId = "lipid-profile", onBack = {}, onOpenCart = {}, viewModel = previewCatalogViewModel()) }
+}
+
+@Preview(showBackground = true, name = "Package details")
+@Composable
+private fun PackageDetailsScreenPreview() {
+    LabCareTheme { PackageDetailsScreen(packageId = "wellness-basic", onBack = {}, onOpenCart = {}, viewModel = previewHomeViewModel(), cartViewModel = previewCartViewModel()) }
+}
+
+@Preview(showBackground = true, name = "Test list")
+@Composable
+private fun TestListScreenPreview() {
+    LabCareTheme { TestListScreen(onTestSelected = {}, onOpenCart = {}, onBackClick = {}, viewModel = previewCatalogViewModel()) }
+}
+
+@Preview(showBackground = true, name = "Package list")
+@Composable
+private fun PackageListScreenPreview() {
+    LabCareTheme { PackageListScreen(onPackageSelected = {}, onBack = {}, viewModel = previewHomeViewModel(), cartViewModel = previewCartViewModel()) }
+}
+
+@Preview(showBackground = true, name = "Home")
+@Composable
+private fun HomeScreenPreview() {
+    LabCareTheme {
+        com.example.labcare.feature.home.ui.HomeScreenContent(
+            advertisements = listOf(
+                AdvertisementEntity("home-wellness", "Care starts here", "Book your health tests with LabCare.", "Explore tests", "tests", "", 0),
+                AdvertisementEntity("home-checkup", "Routine care", "Explore packages for your regular checkup.", "View packages", "packages", "", 1)
+            ),
+            tests = listOf(
+                TestEntity("lipid-profile", "Lipid Profile", "", "Cholesterol and triglycerides.", listOf("Cholesterol"), 49900, "4 to 5 hours"),
+                TestEntity("cbc", "Complete Blood Count", "", "Blood cell count.", listOf("CBC"), 35000, "6 to 8 hours"),
+                TestEntity("thyroid-profile", "Thyroid Profile", "", "Thyroid hormone levels.", listOf("TSH"), 55000, "Within 24 hours")
+            ),
+            packages = listOf(
+                PackageEntity("wellness-basic", "Basic Wellness", "Routine health tests.", "", listOf("CBC", "Lipid Profile"), 79900, "Within 24 hours"),
+                PackageEntity("heart-care", "Heart Care", "Heart health markers.", "", listOf("Lipid Profile"), 99900, "Within 24 hours"),
+                PackageEntity("thyroid-care", "Thyroid Care", "Thyroid markers.", "", listOf("Thyroid Profile"), 89900, "Within 24 hours")
+            ),
+            onNotifications = {},
+            onSearch = {},
+            onViewAllTests = {},
+            onViewAllPackages = {},
+            onTestSelected = {},
+            onPackageSelected = {}
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Notifications")
+@Composable
+private fun NotificationsScreenPreview() {
+    LabCareTheme { NotificationsScreen() }
+}
+
+@Preview(showBackground = true, name = "Search")
+@Composable
+private fun SearchScreenPreview() {
+    LabCareTheme { SearchScreen(viewModel = previewCatalogViewModel()) }
+}
+
+@Preview(showBackground = true, name = "My health")
+@Composable
+private fun MyHealthScreenPreview() {
+    LabCareTheme { MyHealthScreen() }
+}
+
+@Preview(showBackground = true, name = "My tests")
+@Composable
+private fun MyTestsScreenPreview() {
+    LabCareTheme { MyTestsScreen() }
+}
+
+@Preview(showBackground = true, name = "Profile")
+@Composable
+private fun ProfileScreenPreview() {
+    LabCareTheme {
+        ProfileScreen(
+            onAddress = {},
+            onPrivacy = {},
+            onAbout = {},
+            onHelp = {},
+            onNotifications = {},
+
+
+
+            viewModel = previewProfileViewModel()
+        )
+    }
+}
+
+@Preview(showBackground = true, name = "Settings")
+@Composable
+private fun SettingsScreenPreview() {
+    LabCareTheme { SettingsScreen() }
+}
+
+@Preview(showBackground = true, name = "About")
+@Composable
+private fun AboutScreenPreview() {
+    LabCareTheme { AboutScreen(onBack = {}, onHelp = {}) }
+}
+
+@Preview(showBackground = true, name = "Help")
+@Composable
+private fun HelpScreenPreview() {
+    LabCareTheme { HelpScreen(onBack = {}) }
+}
