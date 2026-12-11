@@ -77,28 +77,11 @@ fun TestListScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 8.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBackClick) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-                }
-                Column {
-                    Text(
-                        "Test List",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "List all the tests",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            com.example.labcare.ui.components.LabCareHeader(
+            title = "Test List",
+            subtitle = "List all the tests",
+            onBack = onBackClick
+        )
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
                 OutlinedTextField(
                     value = query,

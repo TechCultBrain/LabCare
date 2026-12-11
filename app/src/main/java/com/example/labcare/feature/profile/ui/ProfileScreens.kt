@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -65,8 +66,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.labcare.R
@@ -91,35 +94,18 @@ fun ProfileScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_logo),
-                contentDescription = "LabCare",
-                modifier = Modifier.size(34.dp)
-            )
-            Text(
-                "Profile",
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp)
-            )
-            IconButton(onClick = onNotifications) {
-                Icon(Icons.Filled.NotificationsNone, contentDescription = "Notifications")
-            }
-        }
-
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "My Profile",
+            subtitle = "Personal details",
+            leadingIcon = painterResource(R.drawable.user_profile_svgrepo_com),
+            leadingIconDescription = "My Profile"
+        )
         Column(
             modifier = Modifier
                 .weight(1f)
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp),
+                ,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Spacer(Modifier.height(4.dp))
@@ -484,26 +470,11 @@ fun AddressSettingsScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-            }
-            Column {
-                Text(
-                    "Address Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "Collection details",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "Address Settings",
+            subtitle = "Collection details",
+            onBack = onBack
+        )
 
         Column(
             modifier = Modifier.weight(1f).verticalScroll(rememberScrollState())
@@ -804,32 +775,17 @@ fun PrivacySettingsScreen(
     val currentProfile = profile ?: UserProfileEntity()
 
     Column(
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 20.dp, top = 8.dp, bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-            }
-            Column {
-                Text(
-                    "Privacy Settings",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Text(
-                    "Personalize your app",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "Privacy Settings",
+            subtitle = "Personalize your app",
+            onBack = onBack
+        )
 
         Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
@@ -906,55 +862,75 @@ fun AboutScreen(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+            ,
+
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-            }
-            Column {
-                Text("About LabCare", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("Care that keeps you informed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(24.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
-        ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(24.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "About LabCare",
+            subtitle = "Care that keeps you informed",
+            onBack = onBack
+        )
+        Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp),verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(24.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer)
             ) {
-                Image(painter = painterResource(R.drawable.ic_logo), contentDescription = "LabCare logo", modifier = Modifier.size(64.dp))
-                Text("Your health, organized.", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold)
-                Text(
-                    "LabCare makes it easier to discover tests and packages, keep track of bookings, and find your health information in one place.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                )
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.ic_logo),
+                        contentDescription = "LabCare logo",
+                        modifier = Modifier.size(64.dp)
+                    )
+                    Text(
+                        "Your health, organized.",
+                        style = MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.Bold
+                    )
+                    Text(
+                        "LabCare makes it easier to discover tests and packages, keep track of bookings, and find your health information in one place.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                    )
+                }
             }
-        }
-        Text("What you can do", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        AboutFeatureCard(
-            title = "Explore care options",
-            description = "Browse laboratory tests and curated packages to find services that fit your needs."
-        )
-        AboutFeatureCard(
-            title = "Stay on top of bookings",
-            description = "Review your selected tests, bookings, and updates from the LabCare app."
-        )
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-        ) {
-            Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Here to help", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
-                Text("Need help finding a test or managing a booking? Visit Help & Support for quick guidance.", style = MaterialTheme.typography.bodyMedium)
-                TextButton(onClick = onHelp) { Text("Open Help & Support") }
+            Text(
+                "What you can do",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            AboutFeatureCard(
+                title = "Explore care options",
+                description = "Browse laboratory tests and curated packages to find services that fit your needs."
+            )
+            AboutFeatureCard(
+                title = "Stay on top of bookings",
+                description = "Review your selected tests, bookings, and updates from the LabCare app."
+            )
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+            ) {
+                Column(
+                    modifier = Modifier.padding(18.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Text(
+                        "Here to help",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Need help finding a test or managing a booking? Visit Help & Support for quick guidance.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                    TextButton(onClick = onHelp) { Text("Open Help & Support") }
+                }
             }
         }
     }
@@ -966,51 +942,67 @@ fun HelpScreen(onBack: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
-            .padding(horizontal = 20.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+
     ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "Help & Support",
+            subtitle = "Helpful answers for using LabCare",
+            onBack = onBack
+        )
+        Column(modifier =Modifier  .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
+            ) {
+                Column(
+                    modifier = Modifier.padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.SupportAgent,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSecondaryContainer
+                    )
+                    Text(
+                        "How can we help?",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        "Find a quick guide below for common tasks in the app.",
+                        style = MaterialTheme.typography.bodyMedium
+                    )
+                }
             }
-            Column {
-                Text("Help & Support", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.SemiBold)
-                Text("Helpful answers for using LabCare", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
+            Text(
+                "Common questions",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold
+            )
+            HelpTopic(
+                title = "How do I find a test or package?",
+                description = "Open the Tests or Packages list from Home, then use search to find a specific option. Open an item to review its details."
+            )
+            HelpTopic(
+                title = "Where can I review my selection?",
+                description = "Open Cart from the bottom navigation to review tests you have added before continuing."
+            )
+            HelpTopic(
+                title = "How do I update my profile or address?",
+                description = "Open Profile and choose Bio Details, Address Settings, or Privacy Settings to update your saved information and preferences."
+            )
+            HelpTopic(
+                title = "How do I get back to the previous page?",
+                description = "Use the chevron in the top bar or your device's back gesture."
+            )
+            Text(
+                "For booking-specific assistance, keep your booking details handy when contacting your care provider.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
-        Card(
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(20.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer)
-        ) {
-            Column(modifier = Modifier.padding(20.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Icon(Icons.Filled.SupportAgent, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
-                Text("How can we help?", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("Find a quick guide below for common tasks in the app.", style = MaterialTheme.typography.bodyMedium)
-            }
-        }
-        Text("Common questions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        HelpTopic(
-            title = "How do I find a test or package?",
-            description = "Open the Tests or Packages list from Home, then use search to find a specific option. Open an item to review its details."
-        )
-        HelpTopic(
-            title = "Where can I review my selection?",
-            description = "Open Cart from the bottom navigation to review tests you have added before continuing."
-        )
-        HelpTopic(
-            title = "How do I update my profile or address?",
-            description = "Open Profile and choose Bio Details, Address Settings, or Privacy Settings to update your saved information and preferences."
-        )
-        HelpTopic(
-            title = "How do I get back to the previous page?",
-            description = "Use the chevron in the top bar or your device's back gesture."
-        )
-        Text(
-            "For booking-specific assistance, keep your booking details handy when contacting your care provider.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
     }
 }
 

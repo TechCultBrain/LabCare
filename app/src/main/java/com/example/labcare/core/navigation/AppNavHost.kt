@@ -47,6 +47,7 @@ import com.example.labcare.feature.home.ui.NotificationsScreen
 import com.example.labcare.feature.home.ui.SearchScreen
 import com.example.labcare.feature.myhealth.ui.MyHealthScreen
 import com.example.labcare.feature.mytests.ui.MyTestsScreen
+import com.example.labcare.feature.mytests.ui.BookingDetailsScreen
 import com.example.labcare.feature.profile.ui.AboutScreen
 import com.example.labcare.feature.profile.ui.AddressSettingsScreen
 import com.example.labcare.feature.profile.ui.PrivacySettingsScreen
@@ -84,6 +85,10 @@ private data object CartRoute : AppRoute {
 
 private data object MyTestsRoute : AppRoute {
     override val title = "MyTest"
+}
+
+private data object BookingDetailsRoute : AppRoute {
+    override val title = "Booking details"
 }
 
 private data object ProfileRoute : AppRoute {
@@ -161,6 +166,7 @@ fun AppNavHost(authRepository: AuthRepository) {
     val isAuthenticated by authRepository.isAuthenticated.collectAsStateWithLifecycle()
     var selectedTestId by remember { mutableStateOf("lipid-profile") }
     var selectedPackageId by remember { mutableStateOf("wellness-basic") }
+    var selectedBooking by remember { mutableStateOf(Triple("", "", "")) }
     val currentRoute = backStack.lastOrNull() ?: LoginRoute
 
     LaunchedEffect(isAuthenticated) {
@@ -190,7 +196,7 @@ fun AppNavHost(authRepository: AuthRepository) {
     Scaffold(
         bottomBar = {
             if (currentRoute in mainTabRoutes) {
-                NavigationBar(containerColor = MaterialTheme.colorScheme.onPrimary, tonalElevation = 4.dp) {
+                NavigationBar(tonalElevation = 8.dp, containerColor = MaterialTheme.colorScheme.surfaceContainer) {
                     mainTabRoutes.forEach { route ->
                         NavigationBarItem(
                             selected = currentRoute == route,
@@ -256,7 +262,20 @@ fun AppNavHost(authRepository: AuthRepository) {
                 }
                 entry<MyHealthRoute> { MyHealthScreen() }
                 entry<CartRoute> { CartScreen() }
-                entry<MyTestsRoute> { MyTestsScreen() }
+                entry<MyTestsRoute> {
+                    MyTestsScreen(onOpenBooking = { orderId, itemType, itemId ->
+                        selectedBooking = Triple(orderId, itemType, itemId)
+                        navigate(BookingDetailsRoute)
+                    })
+                }
+                entry<BookingDetailsRoute> {
+                    BookingDetailsScreen(
+                        orderId = selectedBooking.first,
+                        itemType = selectedBooking.second,
+                        itemId = selectedBooking.third,
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
                 entry<ProfileRoute> {
                     ProfileScreen(
                         onAddress = { navigate(AddressSettingsRoute) },
@@ -267,12 +286,21 @@ fun AppNavHost(authRepository: AuthRepository) {
                     )
                 }
 
-                entry<NotificationsRoute> { NotificationsScreen() }
+                entry<NotificationsRoute> {
+                    NotificationsScreen(
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
                 entry<SearchRoute> {
-                    SearchScreen(onTestSelected = { testId ->
-                        selectedTestId = testId
-                        navigate(TestDetailsRoute)
-                    })
+                    SearchScreen(
+                        onTestSelected = { testId ->
+                            selectedTestId = testId
+                            navigate(TestDetailsRoute)
+                        },
+                        onBackClick = {
+                            backStack.removeLastOrNull()
+                        }
+                    )
                 }
                 entry<TestListRoute> {
                     TestListScreen(

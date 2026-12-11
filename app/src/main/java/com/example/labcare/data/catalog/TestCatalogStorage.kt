@@ -55,7 +55,12 @@ data class CheckoutOrderItemEntity(
     val itemType: String,
     val name: String,
     val description: String,
-    val priceInPaise: Long
+    val priceInPaise: Long,
+    @ColumnInfo(defaultValue = "'BOOKED'") val status: String = "BOOKED",
+    val sampleCollectedAtEpochMillis: Long? = null,
+    val reportReadyAtEpochMillis: Long? = null,
+    val expectedReportAtEpochMillis: Long? = null,
+    val reportUri: String? = null
 )
 
 @Entity(tableName = "lab_packages")
@@ -163,6 +168,12 @@ interface TestCatalogDao {
     @Insert(onConflict = OnConflictStrategy.ABORT)
     suspend fun saveCheckoutOrderItems(items: List<CheckoutOrderItemEntity>)
 
+    @Query("SELECT * FROM checkout_orders ORDER BY createdAtEpochMillis DESC")
+    fun observeCheckoutOrders(): Flow<List<CheckoutOrderEntity>>
+
+    @Query("SELECT * FROM checkout_order_items ORDER BY orderId, name")
+    fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>>
+
     @Query("SELECT * FROM lab_packages ORDER BY name COLLATE NOCASE")
     fun observePackages(): Flow<List<PackageEntity>>
 
@@ -186,15 +197,29 @@ interface TestCatalogDao {
 }
 
 @Database(
-    entities = [TestEntity::class, SelectedTestEntity::class, SelectedPackageEntity::class, PackageEntity::class, AdvertisementEntity::class, UserProfileEntity::class, CheckoutOrderEntity::class, CheckoutOrderItemEntity::class],
-    version = 6,
+    entities = [TestEntity::class, SelectedTestEntity::class, SelectedPackageEntity::class, PackageEntity::class, AdvertisementEntity::class, UserProfileEntity::class, CheckoutOrderEntity::class, CheckoutOrderItemEntity::class, HealthReading::class, NotificationEntity::class],
+    version = 9,
     exportSchema = false
 )
 @TypeConverters(CatalogConverters::class)
 abstract class LabCareDatabase : RoomDatabase() {
     abstract fun testCatalogDao(): TestCatalogDao
+    abstract fun healthReadingDao(): HealthReadingDao
+    abstract fun notificationDao(): NotificationDao
 
     companion object {
+        val MIGRATION_8_9 = object : Migration(8, 9) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS notifications (id TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, timestampEpochMillis INTEGER NOT NULL, isRead INTEGER NOT NULL, type TEXT NOT NULL, PRIMARY KEY(id))")
+            }
+        }
+
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS health_readings (id TEXT NOT NULL, type TEXT NOT NULL, value REAL NOT NULL, secondaryValue REAL, recordedAtEpochMillis INTEGER NOT NULL, syncedAtEpochMillis INTEGER, PRIMARY KEY(id))")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS lab_packages (id TEXT NOT NULL, name TEXT NOT NULL, description TEXT NOT NULL, imageUrl TEXT NOT NULL, testNames TEXT NOT NULL, costInPaise INTEGER NOT NULL, reportAvailableDuration TEXT NOT NULL, PRIMARY KEY(id))")
@@ -217,6 +242,16 @@ abstract class LabCareDatabase : RoomDatabase() {
         val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE user_profile ADD COLUMN darkModeEnabled INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
+        val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE checkout_order_items ADD COLUMN status TEXT NOT NULL DEFAULT 'BOOKED'")
+                db.execSQL("ALTER TABLE checkout_order_items ADD COLUMN sampleCollectedAtEpochMillis INTEGER")
+                db.execSQL("ALTER TABLE checkout_order_items ADD COLUMN reportReadyAtEpochMillis INTEGER")
+                db.execSQL("ALTER TABLE checkout_order_items ADD COLUMN expectedReportAtEpochMillis INTEGER")
+                db.execSQL("ALTER TABLE checkout_order_items ADD COLUMN reportUri TEXT")
             }
         }
 

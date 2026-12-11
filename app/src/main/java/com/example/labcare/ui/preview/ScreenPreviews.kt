@@ -37,10 +37,24 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
 import com.example.labcare.feature.home.ui.HomeScreen
 import com.example.labcare.feature.home.ui.HomeViewModel
+import com.example.labcare.feature.home.ui.NotificationViewModel
 import com.example.labcare.feature.home.ui.NotificationsScreen
 import com.example.labcare.feature.home.ui.SearchScreen
 import com.example.labcare.feature.myhealth.ui.MyHealthScreen
 import com.example.labcare.feature.mytests.ui.MyTestsScreen
+import com.example.labcare.feature.mytests.ui.BookingDetailsScreen
+import com.example.labcare.data.catalog.BookingRepository
+import com.example.labcare.data.catalog.HealthReading
+import com.example.labcare.data.catalog.HealthReadingDao
+import com.example.labcare.data.catalog.HealthReadingRepository
+import com.example.labcare.data.catalog.NotificationEntity
+import com.example.labcare.data.catalog.NotificationDao
+import com.example.labcare.data.catalog.NotificationRepository
+import com.example.labcare.feature.myhealth.ui.MyHealthViewModel
+import com.example.labcare.data.catalog.BookedItem
+import com.example.labcare.data.catalog.CheckoutOrderEntity
+import com.example.labcare.data.catalog.CheckoutOrderItemEntity
+import com.example.labcare.feature.mytests.ui.MyTestsViewModel
 import com.example.labcare.feature.profile.ui.AboutScreen
 import com.example.labcare.feature.profile.ui.HelpScreen
 import com.example.labcare.feature.profile.ui.ProfileScreen
@@ -83,7 +97,28 @@ private object PreviewHomeContentRepository : HomeContentRepository {
     override suspend fun ensureSeedHomeContent() = Unit
 }
 
-private fun previewHomeViewModel() = HomeViewModel(PreviewCatalogRepository, PreviewHomeContentRepository)
+private object PreviewNotificationDao : NotificationDao {
+    private val notifications = MutableStateFlow(
+        listOf(
+            NotificationEntity(title = "Welcome", message = "Welcome to LabCare!", timestampEpochMillis = System.currentTimeMillis(), isRead = false)
+        )
+    )
+    override fun observeAll(): Flow<List<NotificationEntity>> = notifications
+    override fun observeUnreadCount(): Flow<Int> = flowOf(1)
+    override suspend fun insert(notification: NotificationEntity) {}
+    override suspend fun insertAll(notifications: List<NotificationEntity>) {}
+    override suspend fun markAsRead(id: String) {}
+    override suspend fun markAllAsRead() {}
+    override suspend fun delete(id: String) {}
+    override suspend fun clearAll() {}
+    override suspend fun count(): Int = 1
+}
+
+private val previewNotificationRepository = NotificationRepository(PreviewNotificationDao)
+
+private fun previewHomeViewModel() = HomeViewModel(PreviewCatalogRepository, PreviewHomeContentRepository, previewNotificationRepository)
+
+private fun previewNotificationViewModel() = NotificationViewModel(previewNotificationRepository)
 
 private object PreviewUserProfileRepository : UserProfileRepository {
     private val profile = UserProfileEntity(name = "LabCare Member")
@@ -93,6 +128,55 @@ private object PreviewUserProfileRepository : UserProfileRepository {
 }
 
 private fun previewProfileViewModel() = ProfileViewModel(PreviewUserProfileRepository)
+
+private object PreviewBookingRepository : BookingRepository {
+    override fun observeBookedItems(): Flow<List<BookedItem>> = flowOf(
+        listOf(
+            BookedItem(
+                order = CheckoutOrderEntity(
+                    orderId = "preview-order",
+                    createdAtEpochMillis = System.currentTimeMillis() - 86400000L,
+                    status = "BOOKED",
+                    totalInPaise = 49900
+                ),
+                item = CheckoutOrderItemEntity(
+                    orderId = "preview-order",
+                    itemId = "lipid-profile",
+                    itemType = "TEST",
+                    name = "Lipid Profile",
+                    description = "Checks cholesterol levels.",
+                    priceInPaise = 49900,
+                    status = "BOOKED",
+                    sampleCollectedAtEpochMillis = System.currentTimeMillis() - 43200000L,
+                    reportReadyAtEpochMillis = null,
+                    expectedReportAtEpochMillis = System.currentTimeMillis() + 86400000L,
+                    reportUri = null
+                )
+            )
+        )
+    )
+}
+
+private fun previewMyTestsViewModel() = MyTestsViewModel(PreviewBookingRepository)
+
+private object PreviewHealthReadingDao : HealthReadingDao {
+    private val readings = MutableStateFlow(
+        listOf(
+            HealthReading(type = "BP", value = 120.0, secondaryValue = 80.0, recordedAtEpochMillis = System.currentTimeMillis()),
+            HealthReading(type = "GLUCOSE", value = 95.0, recordedAtEpochMillis = System.currentTimeMillis()),
+            HealthReading(type = "TEMPERATURE", value = 98.6, recordedAtEpochMillis = System.currentTimeMillis()),
+            HealthReading(type = "WATER", value = 1500.0, recordedAtEpochMillis = System.currentTimeMillis())
+        )
+    )
+    override fun observeAll(): Flow<List<HealthReading>> = readings
+    override suspend fun insert(reading: HealthReading) {
+        readings.value = listOf(reading) + readings.value
+    }
+}
+
+private val previewHealthReadingRepository = HealthReadingRepository(PreviewHealthReadingDao)
+
+private fun previewMyHealthViewModel() = MyHealthViewModel(previewHealthReadingRepository)
 
 private object PreviewAuthRepository : AuthRepository {
     private val authenticated = MutableStateFlow(false)
@@ -257,25 +341,39 @@ private fun HomeScreenPreview() {
 @Preview(showBackground = true, name = "Notifications")
 @Composable
 private fun NotificationsScreenPreview() {
-    LabCareTheme { NotificationsScreen() }
+    LabCareTheme { NotificationsScreen(onBack = {}, viewModel = previewNotificationViewModel()) }
 }
 
 @Preview(showBackground = true, name = "Search")
 @Composable
 private fun SearchScreenPreview() {
-    LabCareTheme { SearchScreen(viewModel = previewCatalogViewModel()) }
+    LabCareTheme { SearchScreen(viewModel = previewCatalogViewModel(), onBackClick = {}) }
 }
 
 @Preview(showBackground = true, name = "My health")
 @Composable
 private fun MyHealthScreenPreview() {
-    LabCareTheme { MyHealthScreen() }
+    LabCareTheme { MyHealthScreen(viewModel = previewMyHealthViewModel()) }
 }
 
 @Preview(showBackground = true, name = "My tests")
 @Composable
 private fun MyTestsScreenPreview() {
-    LabCareTheme { MyTestsScreen() }
+    LabCareTheme { MyTestsScreen(viewModel = previewMyTestsViewModel()) }
+}
+
+@Preview(showBackground = true, name = "Booking details")
+@Composable
+private fun BookingDetailsScreenPreview() {
+    LabCareTheme {
+        BookingDetailsScreen(
+            orderId = "preview-order",
+            itemType = "TEST",
+            itemId = "lipid-profile",
+            onBack = {},
+            viewModel = previewMyTestsViewModel()
+        )
+    }
 }
 
 @Preview(showBackground = true, name = "Profile")

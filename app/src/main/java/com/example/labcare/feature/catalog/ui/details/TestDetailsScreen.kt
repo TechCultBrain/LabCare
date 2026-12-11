@@ -86,26 +86,11 @@ private fun TestDetailsContent(
     onAdd: () -> Unit
 ) {
     Column(modifier = modifier) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-            }
-            Column {
-                Text(
-                    "Test Overview",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                    "A closer look at test",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "Test Overview",
+            subtitle = "A closer look at test",
+            onBack = onBack
+        )
         LazyColumn(
             modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp)
@@ -196,26 +181,11 @@ fun PackageDetailsScreen(
         }
     } else {
         Column(modifier = Modifier.fillMaxSize()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-                }
-                Column {
-                    Text(
-                        "Package Overview",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        "A closer look at your care plan",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-            }
+            com.example.labcare.ui.components.LabCareHeader(
+            title = "Package Overview",
+            subtitle = "A closer look at your care plan",
+            onBack = onBack
+        )
 
             LazyColumn(
                 modifier = Modifier.weight(1f),

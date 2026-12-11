@@ -77,28 +77,11 @@ fun PackageListScreen(
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 8.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) {
-                Icon(Icons.Rounded.ChevronLeft, contentDescription = "Back")
-            }
-            Column {
-                Text(
-                    "Package Lists",
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.Bold
-                )
-                Text(
-                   "List all the packages",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-        }
+        com.example.labcare.ui.components.LabCareHeader(
+            title = "Package Lists",
+            subtitle = "List all the packages",
+            onBack = onBack
+        )
 
         Row(
             modifier = Modifier

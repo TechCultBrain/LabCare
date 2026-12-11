@@ -8,7 +8,6 @@ import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.getValue
 import com.example.labcare.core.auth.AuthRepository
 import com.example.labcare.core.navigation.AppNavHost
@@ -28,7 +27,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             val profileViewModel: ProfileViewModel = koinViewModel()
             val profile by profileViewModel.profile.collectAsStateWithLifecycle()
-            LabCareTheme(darkTheme = profile?.darkModeEnabled ?: isSystemInDarkTheme()) {
+            LabCareTheme(darkTheme = profile?.darkModeEnabled ?: false) {
                 Surface(modifier = Modifier.fillMaxSize()) {
                     AppNavHost(authRepository)
                 }
