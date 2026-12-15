@@ -11,6 +11,9 @@ import com.google.firebase.auth.FirebaseAuthInvalidUserException
 import com.google.firebase.auth.FirebaseAuthUserCollisionException
 import com.google.firebase.auth.GoogleAuthProvider
 import com.google.firebase.auth.FirebaseAuthWeakPasswordException
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.firestore.SetOptions
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.CancellationException
@@ -26,6 +29,8 @@ class FirebaseAuthRepository(
             ?: FirebaseApp.initializeApp(context)
         app?.let(FirebaseAuth::getInstance)
     }.getOrNull()
+
+    private val firestore: FirebaseFirestore? = firebaseAuth?.app?.let(FirebaseFirestore::getInstance)
 
     private val mutableIsAuthenticated = MutableStateFlow(
         firebaseAuth?.currentUser != null && sessionStore.shouldRememberSession
@@ -62,7 +67,8 @@ class FirebaseAuthRepository(
         password: String,
         shouldRememberSession: Boolean
     ): AuthOperationResult = withFirebaseAuth { auth ->
-        auth.signInWithEmailAndPassword(email.trim(), password).await()
+        val user = requireNotNull(auth.signInWithEmailAndPassword(email.trim(), password).await().user)
+        saveUserProfile(user)
         sessionStore.setShouldRememberSession(shouldRememberSession)
         AuthOperationResult.Success
     }
@@ -71,7 +77,8 @@ class FirebaseAuthRepository(
         email: String,
         password: String
     ): AuthOperationResult = withFirebaseAuth { auth ->
-        auth.createUserWithEmailAndPassword(email.trim(), password).await()
+        val user = requireNotNull(auth.createUserWithEmailAndPassword(email.trim(), password).await().user)
+        saveUserProfile(user, isNewUser = true)
         sessionStore.setShouldRememberSession(true)
         AuthOperationResult.Success
     }
@@ -87,17 +94,41 @@ class FirebaseAuthRepository(
         shouldRememberSession: Boolean
     ): AuthOperationResult = withFirebaseAuth { auth ->
         val credential = GoogleAuthProvider.getCredential(idToken, null)
-        auth.signInWithCredential(credential).await()
+        val result = auth.signInWithCredential(credential).await()
+        val user = requireNotNull(result.user)
+        saveUserProfile(user, isNewUser = result.additionalUserInfo?.isNewUser == true)
         sessionStore.setShouldRememberSession(shouldRememberSession)
         AuthOperationResult.Success
     }
 
+    override suspend fun adminLogin(): AuthOperationResult =
+        AuthOperationResult.Failure("Sign in with a Firebase account that has the admin role.")
+
     override fun signOut() {
         firebaseAuth?.signOut()
-        if (firebaseAuth == null) {
-            mutableIsAuthenticated.value = false
-            sessionStore.clearUserId()
-        }
+        mutableIsAuthenticated.value = false
+        sessionStore.clearUserId()
+    }
+
+    private suspend fun saveUserProfile(user: FirebaseUser, isNewUser: Boolean = false) {
+        val database = firestore ?: error("Firestore is not configured")
+        val identity = mapOf(
+            "uid" to user.uid,
+            "email" to user.email,
+            "displayName" to user.displayName,
+            "photoUrl" to user.photoUrl?.toString()
+        )
+        val profile = if (isNewUser) identity + mapOf(
+            "name" to (user.displayName ?: ""),
+            "age" to "",
+            "gender" to "",
+            "bloodGroup" to "",
+            "height" to "",
+            "weight" to "",
+            "profileImageUrl" to (user.photoUrl?.toString() ?: "")
+        ) else identity
+        database.collection("users").document(user.uid)
+            .set(profile, SetOptions.merge()).await()
     }
 
     private suspend fun withFirebaseAuth(
@@ -126,6 +157,6 @@ class FirebaseAuthRepository(
         is FirebaseAuthWeakPasswordException ->
             "Choose a stronger password with at least 6 characters."
         else ->
-            "Authentication failed. Check your connection and try again."
+            "Sign-in succeeded, but saving the user profile failed. Check Firestore access and try again."
     }
 }

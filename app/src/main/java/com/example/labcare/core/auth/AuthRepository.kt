@@ -7,7 +7,6 @@ sealed interface AuthOperationResult {
     data class Failure(val message: String) : AuthOperationResult
 }
 
-/** Authentication boundary. Implementations can use Firebase Auth or a future API. */
 interface AuthRepository {
     val isAuthenticated: StateFlow<Boolean>
     val shouldRememberSession: Boolean
@@ -31,6 +30,8 @@ interface AuthRepository {
         idToken: String,
         shouldRememberSession: Boolean = true
     ): AuthOperationResult
+
+    suspend fun adminLogin(): AuthOperationResult
 
     fun signOut()
 }

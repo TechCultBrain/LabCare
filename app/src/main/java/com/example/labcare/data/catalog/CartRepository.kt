@@ -1,6 +1,9 @@
 package com.example.labcare.data.catalog
 
 import androidx.room.withTransaction
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.tasks.await
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import java.util.UUID
@@ -39,7 +42,9 @@ interface CartRepository {
 
 class RoomCartRepository(
     private val database: LabCareDatabase,
-    private val dao: TestCatalogDao
+    private val dao: TestCatalogDao,
+    private val auth: FirebaseAuth = FirebaseAuth.getInstance(),
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : CartRepository {
     override fun observeCartItems(): Flow<List<CartItem>> =
         combine(dao.observeSelectedTests(), dao.observeSelectedPackages()) { tests, packages ->
@@ -70,26 +75,54 @@ class RoomCartRepository(
         }
 
     override suspend fun addPackage(packageId: String) {
-        dao.selectPackage(SelectedPackageEntity(packageId, System.currentTimeMillis()))
+        val uid = auth.currentUser?.uid ?: error("Sign in to add packages to your cart.")
+        firestore.collection("users").document(uid).collection("cart")
+            .document("PACKAGE_$packageId")
+            .set(mapOf("type" to "PACKAGE", "itemId" to packageId, "addedAtEpochMillis" to System.currentTimeMillis()))
+            .await()
     }
 
     override suspend fun removeItem(type: CartItemType, itemId: String) {
-        when (type) {
-            CartItemType.TEST -> dao.removeSelectedTest(itemId)
-            CartItemType.PACKAGE -> dao.removeSelectedPackage(itemId)
-        }
+        val uid = auth.currentUser?.uid ?: error("Sign in to edit your cart.")
+        firestore.collection("users").document(uid).collection("cart")
+            .document("${type.name}_$itemId").delete().await()
     }
 
     override suspend fun checkout(items: List<CartItem>): CheckoutReceipt {
         require(items.isNotEmpty()) { "Add at least one item before checkout." }
+        val uid = auth.currentUser?.uid ?: error("Sign in to place an order.")
         val orderId = UUID.randomUUID().toString()
         val total = items.sumOf(CartItem::priceInPaise)
+        val userRef = firestore.collection("users").document(uid)
+        val orderItems = items.map { item ->
+            mapOf(
+                "itemId" to item.id,
+                "itemType" to item.type.name,
+                "name" to item.name,
+                "description" to item.description,
+                "priceInPaise" to item.priceInPaise,
+                "status" to "BOOKED"
+            )
+        }
+        val batch = firestore.batch()
+        batch.set(userRef.collection("orders").document(orderId),
+            mapOf(
+                "createdAtEpochMillis" to System.currentTimeMillis(),
+                "status" to "BOOKED",
+                "totalInPaise" to total,
+                "items" to orderItems
+            )
+        )
+        for (item in items) {
+            batch.delete(userRef.collection("cart").document("${item.type.name}_${item.id}"))
+        }
+        batch.commit().await()
         database.withTransaction {
             dao.saveCheckoutOrder(
                 CheckoutOrderEntity(
                     orderId = orderId,
                     createdAtEpochMillis = System.currentTimeMillis(),
-                    status = "PENDING_SYNC",
+                    status = "BOOKED",
                     totalInPaise = total
                 )
             )
@@ -111,7 +144,7 @@ class RoomCartRepository(
         return CheckoutReceipt(
             orderId = orderId,
             totalInPaise = total,
-            status = "Saved on this device"
+            status = "Booked"
         )
     }
 }

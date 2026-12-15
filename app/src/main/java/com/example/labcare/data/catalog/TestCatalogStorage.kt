@@ -23,7 +23,8 @@ data class TestEntity(
     val description: String,
     val parameters: List<String>,
     val costInPaise: Long,
-    val reportAvailableDuration: String
+    val reportAvailableDuration: String,
+    @ColumnInfo(defaultValue = "1") val isAvailable: Boolean = true
 )
 
 @Entity(tableName = "selected_tests")
@@ -71,7 +72,8 @@ data class PackageEntity(
     val imageUrl: String,
     val testNames: List<String>,
     val costInPaise: Long,
-    val reportAvailableDuration: String
+    val reportAvailableDuration: String,
+    @ColumnInfo(defaultValue = "1") val isAvailable: Boolean = true
 )
 
 @Entity(tableName = "home_advertisements")
@@ -95,6 +97,7 @@ data class UserProfileEntity(
     val height: String = "",
     val weight: String = "",
     val lastActivity: String = "",
+    @ColumnInfo(defaultValue = "''") val profileImageUrl: String = "",
     val phone: String = "",
     val streetAddress: String = "",
     val city: String = "",
@@ -103,7 +106,8 @@ data class UserProfileEntity(
     val bookingUpdatesEnabled: Boolean = true,
     val healthRemindersEnabled: Boolean = true,
     @ColumnInfo(defaultValue = "''") val locationNote: String = "",
-    @ColumnInfo(defaultValue = "0") val darkModeEnabled: Boolean = false
+    @ColumnInfo(defaultValue = "0") val darkModeEnabled: Boolean = false,
+    @ColumnInfo(defaultValue = "0") val isAdmin: Boolean = false
 )
 
 class CatalogConverters {
@@ -123,6 +127,9 @@ interface TestCatalogDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveUserProfile(profile: UserProfileEntity)
 
+    @Query("DELETE FROM user_profile")
+    suspend fun clearUserProfile()
+
     @Query("SELECT * FROM lab_tests ORDER BY name COLLATE NOCASE")
     fun observeTests(): Flow<List<TestEntity>>
 
@@ -137,6 +144,12 @@ interface TestCatalogDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveTests(tests: List<TestEntity>)
+
+    @Query("DELETE FROM lab_tests WHERE id = :testId")
+    suspend fun deleteTest(testId: String)
+
+    @Query("DELETE FROM lab_tests")
+    suspend fun clearTests()
 
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun seedTests(tests: List<TestEntity>)
@@ -162,17 +175,26 @@ interface TestCatalogDao {
     @Query("DELETE FROM selected_packages")
     suspend fun clearSelectedPackages()
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveCheckoutOrder(order: CheckoutOrderEntity)
 
-    @Insert(onConflict = OnConflictStrategy.ABORT)
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun saveCheckoutOrderItems(items: List<CheckoutOrderItemEntity>)
+
+    @Query("DELETE FROM checkout_orders")
+    suspend fun clearCheckoutOrders()
+
+    @Query("DELETE FROM checkout_order_items")
+    suspend fun clearCheckoutOrderItems()
 
     @Query("SELECT * FROM checkout_orders ORDER BY createdAtEpochMillis DESC")
     fun observeCheckoutOrders(): Flow<List<CheckoutOrderEntity>>
 
     @Query("SELECT * FROM checkout_order_items ORDER BY orderId, name")
     fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>>
+
+    @Query("UPDATE checkout_order_items SET status = :status WHERE orderId = :orderId AND itemId = :itemId")
+    suspend fun updateOrderStatus(orderId: String, itemId: String, status: String)
 
     @Query("SELECT * FROM lab_packages ORDER BY name COLLATE NOCASE")
     fun observePackages(): Flow<List<PackageEntity>>
@@ -183,6 +205,15 @@ interface TestCatalogDao {
     @Query("SELECT COUNT(*) FROM lab_packages")
     suspend fun packageCount(): Int
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun savePackage(pkg: PackageEntity)
+
+    @Query("DELETE FROM lab_packages WHERE id = :packageId")
+    suspend fun deletePackage(packageId: String)
+
+    @Query("DELETE FROM lab_packages")
+    suspend fun clearPackages()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun seedPackages(packages: List<PackageEntity>)
 
@@ -192,13 +223,22 @@ interface TestCatalogDao {
     @Query("SELECT COUNT(*) FROM home_advertisements")
     suspend fun advertisementCount(): Int
 
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun saveAdvertisement(ad: AdvertisementEntity)
+
+    @Query("DELETE FROM home_advertisements WHERE id = :adId")
+    suspend fun deleteAdvertisement(adId: String)
+
+    @Query("DELETE FROM home_advertisements")
+    suspend fun clearAdvertisements()
+
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun seedAdvertisements(advertisements: List<AdvertisementEntity>)
 }
 
 @Database(
     entities = [TestEntity::class, SelectedTestEntity::class, SelectedPackageEntity::class, PackageEntity::class, AdvertisementEntity::class, UserProfileEntity::class, CheckoutOrderEntity::class, CheckoutOrderItemEntity::class, HealthReading::class, NotificationEntity::class],
-    version = 9,
+    version = 13,
     exportSchema = false
 )
 @TypeConverters(CatalogConverters::class)
@@ -208,6 +248,35 @@ abstract class LabCareDatabase : RoomDatabase() {
     abstract fun notificationDao(): NotificationDao
 
     companion object {
+        val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN profileImageUrl TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
+        val MIGRATION_11_12 = object : Migration(11, 12) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DELETE FROM selected_tests")
+                db.execSQL("DELETE FROM selected_packages")
+                db.execSQL("DELETE FROM lab_tests")
+                db.execSQL("DELETE FROM lab_packages")
+                db.execSQL("DELETE FROM home_advertisements")
+            }
+        }
+
+        val MIGRATION_10_11 = object : Migration(10, 11) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE lab_tests ADD COLUMN isAvailable INTEGER NOT NULL DEFAULT 1")
+                db.execSQL("ALTER TABLE lab_packages ADD COLUMN isAvailable INTEGER NOT NULL DEFAULT 1")
+            }
+        }
+
+        val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE user_profile ADD COLUMN isAdmin INTEGER NOT NULL DEFAULT 0")
+            }
+        }
+
         val MIGRATION_8_9 = object : Migration(8, 9) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS notifications (id TEXT NOT NULL, title TEXT NOT NULL, message TEXT NOT NULL, timestampEpochMillis INTEGER NOT NULL, isRead INTEGER NOT NULL, type TEXT NOT NULL, PRIMARY KEY(id))")

@@ -27,8 +27,6 @@ class HomeViewModel(
 
     init {
         viewModelScope.launch {
-            testCatalogRepository.ensureSeedCatalog()
-            homeContentRepository.ensureSeedHomeContent()
             notificationRepository.ensureSeedNotifications()
         }
     }

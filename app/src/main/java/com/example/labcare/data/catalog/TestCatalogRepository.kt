@@ -1,39 +1,152 @@
 package com.example.labcare.data.catalog
 
+import com.google.firebase.firestore.FirebaseFirestore
+import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.Flow
-import kotlin.time.Duration.Companion.milliseconds
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.tasks.await
+
+sealed interface SyncResult {
+    data object Success : SyncResult
+    data class Failure(val errorMessage: String) : SyncResult
+}
 
 interface TestCatalogRepository {
     fun observeTests(): Flow<List<TestEntity>>
     fun observeTest(testId: String): Flow<TestEntity?>
     fun observeSelectedTests(): Flow<List<TestEntity>>
-    suspend fun ensureSeedCatalog()
+    suspend fun ensureSeedCatalog(): SyncResult
     suspend fun addToSelectedTests(testId: String)
     suspend fun removeFromSelectedTests(testId: String)
+    suspend fun saveTest(test: TestEntity): SyncResult
+    suspend fun deleteTest(testId: String): SyncResult
+    fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>>
+    suspend fun updateOrderStatus(orderId: String, itemType: String, itemId: String, status: String): SyncResult
 }
 
-class RoomTestCatalogRepository(
-    private val dao: TestCatalogDao
+class TestCatalogRepositoryImpl(
+    private val dao: TestCatalogDao,
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : TestCatalogRepository {
+
     override fun observeTests(): Flow<List<TestEntity>> = dao.observeTests()
 
     override fun observeTest(testId: String): Flow<TestEntity?> = dao.observeTest(testId)
 
     override fun observeSelectedTests(): Flow<List<TestEntity>> = dao.observeSelectedTests()
 
-    override suspend fun ensureSeedCatalog() {
-        if (dao.testCount() == 0) dao.seedTests(sampleTests)
+    override suspend fun ensureSeedCatalog(): SyncResult {
+        try {
+            val snapshot = firestore.collection("tests").get().await()
+            if (!snapshot.isEmpty) {
+                val remoteTests = snapshot.documents.map { doc ->
+                    TestEntity(
+                        id = doc.id,
+                        name = doc.getString("name") ?: "",
+                        imageUrl = doc.getString("imageUrl") ?: "",
+                        description = doc.getString("description") ?: "",
+                        parameters = doc.get("parameters") as? List<String> ?: emptyList(),
+                        costInPaise = doc.getLong("costInPaise") ?: 0L,
+                        reportAvailableDuration = doc.getString("reportAvailableDuration") ?: "",
+                        isAvailable = doc.getBoolean("isAvailable") ?: true
+                    )
+                }
+                dao.saveTests(remoteTests)
+                return SyncResult.Success
+            }
+        } catch (e: Exception) {
+            return SyncResult.Failure("Cloud sync failed: ${e.localizedMessage}. Using offline cache.")
+        }
+        return SyncResult.Success
     }
 
     override suspend fun addToSelectedTests(testId: String) {
-        dao.selectTest(SelectedTestEntity(testId, System.currentTimeMillis()))
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: error("Sign in to add tests to your cart.")
+        firestore.collection("users").document(uid).collection("cart")
+            .document("TEST_$testId")
+            .set(mapOf("type" to "TEST", "itemId" to testId, "addedAtEpochMillis" to System.currentTimeMillis()))
+            .await()
     }
 
     override suspend fun removeFromSelectedTests(testId: String) {
-        dao.removeSelectedTest(testId)
+        val uid = FirebaseAuth.getInstance().currentUser?.uid ?: error("Sign in to edit your cart.")
+        firestore.collection("users").document(uid).collection("cart")
+            .document("TEST_$testId").delete().await()
     }
 
-    private companion object {
+    override suspend fun saveTest(test: TestEntity): SyncResult {
+        dao.saveTests(listOf(test))
+        return try {
+            firestore.collection("tests").document(test.id).set(test).await()
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to sync test '${test.name}' to cloud: ${e.localizedMessage}")
+        }
+    }
+
+    override suspend fun deleteTest(testId: String): SyncResult {
+        dao.deleteTest(testId)
+        return try {
+            firestore.collection("tests").document(testId).delete().await()
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to delete test from cloud: ${e.localizedMessage}")
+        }
+    }
+
+    override fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>> = callbackFlow {
+        val registration = firestore.collectionGroup("orders").addSnapshotListener { snapshot, error ->
+            if (error != null) {
+                close(error)
+                return@addSnapshotListener
+            }
+            if (snapshot == null) return@addSnapshotListener
+            val items = snapshot.documents.flatMap { order ->
+                (order.get("items") as? List<*>)?.mapNotNull { raw ->
+                    val item = raw as? Map<*, *> ?: return@mapNotNull null
+                    val itemId = item["itemId"] as? String ?: return@mapNotNull null
+                    val itemType = item["itemType"] as? String ?: return@mapNotNull null
+                    CheckoutOrderItemEntity(
+                        orderId = order.id,
+                        itemId = itemId,
+                        itemType = itemType,
+                        name = item["name"] as? String ?: "",
+                        description = item["description"] as? String ?: "",
+                        priceInPaise = (item["priceInPaise"] as? Number)?.toLong() ?: 0L,
+                        status = item["status"] as? String ?: "BOOKED"
+                    )
+                }.orEmpty()
+            }
+            trySend(items)
+        }
+        awaitClose { registration.remove() }
+    }
+
+    override suspend fun updateOrderStatus(orderId: String, itemType: String, itemId: String, status: String): SyncResult = try {
+        val order = firestore.collectionGroup("orders").get().await().documents
+            .firstOrNull { it.id == orderId } ?: return SyncResult.Failure("Order not found in Firestore.")
+        firestore.runTransaction { transaction ->
+            val current = transaction.get(order.reference)
+            val items = (current.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
+            var found = false
+            val updated = items.map { item ->
+                if (item["itemId"] == itemId && item["itemType"] == itemType) {
+                    found = true
+                    item.mapKeys { it.key.toString() } + ("status" to status)
+                } else item.mapKeys { it.key.toString() }
+            }
+            if (!found) error("Order item not found.")
+            transaction.update(order.reference, "items", updated)
+        }.await()
+        SyncResult.Success
+    } catch (e: Exception) {
+        SyncResult.Failure("Failed to update order status: ${e.localizedMessage}")
+    }
+}
+
+class RoomTestCatalogRepository {
+    companion object {
         val sampleTests = listOf(
             TestEntity(
                 id = "lipid-profile",
@@ -66,88 +179,130 @@ class RoomTestCatalogRepository(
     }
 }
 
-class FirebaseTestCatalogRepository(
-    private val dao: TestCatalogDao
-) : TestCatalogRepository {
-    override fun observeTests(): Flow<List<TestEntity>> = dao.observeTests()
-
-    override fun observeTest(testId: String): Flow<TestEntity?> = dao.observeTest(testId)
-
-    override fun observeSelectedTests(): Flow<List<TestEntity>> = dao.observeSelectedTests()
-
-    override suspend fun ensureSeedCatalog() {
-        // Simulate reading from Firebase / Remote API with fake remote list and syncing with local database
-        kotlinx.coroutines.delay(700L.milliseconds)
-        val remoteTests = listOf(
-            TestEntity(
-                id = "lipid-profile",
-                name = "Lipid Profile (Cloud)",
-                imageUrl = "",
-                description = "Measures cholesterol and triglyceride levels synced from Firebase Firestore.",
-                parameters = listOf("Total Cholesterol", "HDL Cholesterol", "LDL Cholesterol", "Triglycerides"),
-                costInPaise = 49900,
-                reportAvailableDuration = "4 to 5 hours"
-            ),
-            TestEntity(
-                id = "complete-blood-count",
-                name = "Complete Blood Count (Cloud)",
-                imageUrl = "",
-                description = "Evaluates red cells, white cells, and platelets synced from Firebase Firestore.",
-                parameters = listOf("Hemoglobin", "RBC Count", "WBC Count", "Platelet Count"),
-                costInPaise = 35000,
-                reportAvailableDuration = "6 to 8 hours"
-            ),
-            TestEntity(
-                id = "thyroid-profile",
-                name = "Thyroid Profile (Cloud)",
-                imageUrl = "",
-                description = "Checks thyroid hormone levels synced from Firebase Firestore.",
-                parameters = listOf("T3", "T4", "TSH"),
-                costInPaise = 55000,
-                reportAvailableDuration = "Within 24 hours"
-            ),
-            TestEntity(
-                id = "hba1c-test",
-                name = "HbA1c (Diabetes Cloud)",
-                imageUrl = "",
-                description = "Measures average blood sugar levels over the past 3 months (Cloud synced).",
-                parameters = listOf("Estimated Average Glucose", "HbA1c Percentage"),
-                costInPaise = 45000,
-                reportAvailableDuration = "Within 6 hours"
-            )
-        )
-        dao.saveTests(remoteTests)
-    }
-
-    override suspend fun addToSelectedTests(testId: String) {
-        dao.selectTest(SelectedTestEntity(testId, System.currentTimeMillis()))
-    }
-
-    override suspend fun removeFromSelectedTests(testId: String) {
-        dao.removeSelectedTest(testId)
-    }
-}
-
 interface HomeContentRepository {
     fun observeAdvertisements(): Flow<List<AdvertisementEntity>>
     fun observePackages(): Flow<List<PackageEntity>>
     fun observePackage(packageId: String): Flow<PackageEntity?>
-    suspend fun ensureSeedHomeContent()
+    suspend fun ensureSeedHomeContent(): SyncResult
+    suspend fun savePackage(pkg: PackageEntity): SyncResult
+    suspend fun deletePackage(packageId: String): SyncResult
+    suspend fun saveAdvertisement(ad: AdvertisementEntity): SyncResult
+    suspend fun deleteAdvertisement(adId: String): SyncResult
+    suspend fun seedFirestoreCollections(): SyncResult
 }
 
-class RoomHomeContentRepository(
-    private val dao: TestCatalogDao
+class HomeContentRepositoryImpl(
+    private val dao: TestCatalogDao,
+    private val firestore: FirebaseFirestore = FirebaseFirestore.getInstance()
 ) : HomeContentRepository {
     override fun observeAdvertisements(): Flow<List<AdvertisementEntity>> = dao.observeAdvertisements()
     override fun observePackages(): Flow<List<PackageEntity>> = dao.observePackages()
     override fun observePackage(packageId: String): Flow<PackageEntity?> = dao.observePackage(packageId)
 
-    override suspend fun ensureSeedHomeContent() {
-        if (dao.advertisementCount() == 0) dao.seedAdvertisements(sampleAdvertisements)
-        if (dao.packageCount() == 0) dao.seedPackages(samplePackages)
+    override suspend fun ensureSeedHomeContent(): SyncResult {
+        try {
+            val adsSnapshot = firestore.collection("advertisements").get().await()
+            if (!adsSnapshot.isEmpty) {
+                val remoteAds = adsSnapshot.documents.map { doc ->
+                    AdvertisementEntity(
+                        id = doc.id,
+                        title = doc.getString("title") ?: "",
+                        message = doc.getString("message") ?: "",
+                        actionLabel = doc.getString("actionLabel") ?: "",
+                        actionTarget = doc.getString("actionTarget") ?: "",
+                        imageUrl = doc.getString("imageUrl") ?: "",
+                        sortOrder = (doc.getLong("sortOrder") ?: 0L).toInt()
+                    )
+                }
+                for (ad in remoteAds) dao.saveAdvertisement(ad)
+            }
+
+            val pkgSnapshot = firestore.collection("packages").get().await()
+            if (!pkgSnapshot.isEmpty) {
+                val remotePackages = pkgSnapshot.documents.map { doc ->
+                    PackageEntity(
+                        id = doc.id,
+                        name = doc.getString("name") ?: "",
+                        description = doc.getString("description") ?: "",
+                        imageUrl = doc.getString("imageUrl") ?: "",
+                        testNames = doc.get("testNames") as? List<String> ?: emptyList(),
+                        costInPaise = doc.getLong("costInPaise") ?: 0L,
+                        reportAvailableDuration = doc.getString("reportAvailableDuration") ?: "",
+                        isAvailable = doc.getBoolean("isAvailable") ?: true
+                    )
+                }
+                for (pkg in remotePackages) dao.savePackage(pkg)
+                return SyncResult.Success
+            }
+        } catch (e: Exception) {
+            return SyncResult.Failure("Cloud sync failed: ${e.localizedMessage}. Using offline cache.")
+        }
+        return SyncResult.Success
     }
 
-    private companion object {
+    override suspend fun savePackage(pkg: PackageEntity): SyncResult {
+        dao.savePackage(pkg)
+        return try {
+            firestore.collection("packages").document(pkg.id).set(pkg).await()
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to sync package to cloud: ${e.localizedMessage}")
+        }
+    }
+
+    override suspend fun deletePackage(packageId: String): SyncResult {
+        dao.deletePackage(packageId)
+        return try {
+            firestore.collection("packages").document(packageId).delete().await()
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to delete package from cloud: ${e.localizedMessage}")
+        }
+    }
+
+    override suspend fun saveAdvertisement(ad: AdvertisementEntity): SyncResult {
+        dao.saveAdvertisement(ad)
+        return try {
+            firestore.collection("advertisements").document(ad.id).set(ad).await()
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to sync advertisement to cloud: ${e.localizedMessage}")
+        }
+    }
+
+    override suspend fun deleteAdvertisement(adId: String): SyncResult {
+        dao.deleteAdvertisement(adId)
+        return try {
+            firestore.collection("advertisements").document(adId).delete().await()
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to delete advertisement from cloud: ${e.localizedMessage}")
+        }
+    }
+
+    override suspend fun seedFirestoreCollections(): SyncResult {
+        return try {
+            val defaultTests = RoomTestCatalogRepository.sampleTests
+            for (test in defaultTests) {
+                firestore.collection("tests").document(test.id).set(test).await()
+            }
+            val defaultPackages = RoomHomeContentRepository.samplePackages
+            for (pkg in defaultPackages) {
+                firestore.collection("packages").document(pkg.id).set(pkg).await()
+            }
+            val defaultAds = RoomHomeContentRepository.sampleAdvertisements
+            for (ad in defaultAds) {
+                firestore.collection("advertisements").document(ad.id).set(ad).await()
+            }
+            SyncResult.Success
+        } catch (e: Exception) {
+            SyncResult.Failure("Failed to seed Firestore collections: ${e.localizedMessage}")
+        }
+    }
+}
+
+class RoomHomeContentRepository {
+    companion object {
         val sampleAdvertisements = listOf(
             AdvertisementEntity(
                 id = "home-wellness",
@@ -194,64 +349,6 @@ class RoomHomeContentRepository(
                 imageUrl = "",
                 testNames = listOf("Thyroid Profile", "Complete Blood Count"),
                 costInPaise = 89900,
-                reportAvailableDuration = "Within 24 hours"
-            )
-        )
-    }
-}
-
-class FirebaseHomeContentRepository(
-    private val dao: TestCatalogDao
-) : HomeContentRepository {
-    override fun observeAdvertisements(): Flow<List<AdvertisementEntity>> = dao.observeAdvertisements()
-    override fun observePackages(): Flow<List<PackageEntity>> = dao.observePackages()
-    override fun observePackage(packageId: String): Flow<PackageEntity?> = dao.observePackage(packageId)
-
-    override suspend fun ensureSeedHomeContent() {
-        // Simulate fetching from remote Firebase Firestore / REST API with fake list
-        kotlinx.coroutines.delay(600L)
-        dao.seedAdvertisements(remoteAdvertisements)
-        dao.seedPackages(remotePackages)
-    }
-
-    private companion object {
-        val remoteAdvertisements = listOf(
-            AdvertisementEntity(
-                id = "firebase-wellness",
-                title = "Cloud Care with Firebase",
-                message = "Live announcements synced from remote cloud database.",
-                actionLabel = "Explore tests",
-                actionTarget = "tests",
-                imageUrl = "",
-                sortOrder = 0
-            ),
-            AdvertisementEntity(
-                id = "firebase-checkup",
-                title = "Comprehensive Wellness",
-                message = "Exclusive health packages fetched via remote API call.",
-                actionLabel = "View packages",
-                actionTarget = "packages",
-                imageUrl = "",
-                sortOrder = 1
-            )
-        )
-        val remotePackages = listOf(
-            PackageEntity(
-                id = "firebase-full-body",
-                name = "Advanced Full Body (Firebase)",
-                description = "Fetched remotely from Firebase / API backend with fake sample list.",
-                imageUrl = "",
-                testNames = listOf("CBC", "Lipid Profile", "Thyroid Profile", "Liver Function"),
-                costInPaise = 129900,
-                reportAvailableDuration = "Within 12 hours"
-            ),
-            PackageEntity(
-                id = "firebase-diabetes-care",
-                name = "Diabetes Care (Firebase)",
-                description = "Remote server synchronized health checkup package.",
-                imageUrl = "",
-                testNames = listOf("HbA1c", "Blood Glucose"),
-                costInPaise = 59900,
                 reportAvailableDuration = "Within 24 hours"
             )
         )

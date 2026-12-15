@@ -19,6 +19,7 @@ activityCompose = "1.13.0"
 kotlin = "2.2.10"
 composeBom = "2026.02.01"
 googlePlayServicesLocation = "21.4.0"
+firebaseFirestore = "27.3.0"
 
 [libraries]
 androidx-core-ktx = { group = "androidx.core", name = "core-ktx", version.ref = "coreKtx" }
@@ -60,6 +61,7 @@ androidx-compose-material3 = { group = "androidx.compose.material3", name = "mat
 compose-icons-core = { group = "androidx.compose.material", name = "material-icons-core" }
 compose-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended" }
 google-fonts-compose = { group = "androidx.compose.ui", name = "ui-text-google-fonts" }
+firebase-firestore = { group = "com.google.firebase", name = "firebase-firestore", version.ref = "firebaseFirestore" }
 
 [plugins]
 android-application = { id = "com.android.application", version.ref = "agp" }

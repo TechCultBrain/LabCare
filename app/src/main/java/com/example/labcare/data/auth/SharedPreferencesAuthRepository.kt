@@ -27,6 +27,14 @@ class SharedPreferencesAuthRepository(context: Context) : AuthSessionStore {
         preferences.edit { remove(KEY_USER_ID) }
     }
 
+    override fun isUserAdmin(): Boolean {
+        return preferences.getString(KEY_USER_ID, null) == "admin_user_id"
+    }
+
+    override fun hasSavedUser(): Boolean {
+        return preferences.getString(KEY_USER_ID, null) != null
+    }
+
     private companion object {
         const val PREFERENCES_NAME = "auth_session"
         const val KEY_USER_ID = "firebase_user_id"

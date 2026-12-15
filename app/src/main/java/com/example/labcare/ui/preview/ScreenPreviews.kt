@@ -27,6 +27,7 @@ import com.example.labcare.feature.catalog.ui.packages.PackageListScreen
 import com.example.labcare.feature.catalog.ui.tests.TestListScreen
 import com.example.labcare.feature.catalog.ui.tests.TestCatalogViewModel
 import com.example.labcare.data.catalog.TestCatalogRepository
+import com.example.labcare.data.catalog.SyncResult
 import com.example.labcare.data.catalog.HomeContentRepository
 import com.example.labcare.data.catalog.AdvertisementEntity
 import com.example.labcare.data.catalog.PackageEntity
@@ -69,9 +70,13 @@ private object PreviewCatalogRepository : TestCatalogRepository {
     override fun observeTests(): Flow<List<TestEntity>> = flowOf(listOf(previewTest))
     override fun observeTest(testId: String): Flow<TestEntity?> = flowOf(previewTest.takeIf { it.id == testId })
     override fun observeSelectedTests(): Flow<List<TestEntity>> = flowOf(emptyList())
-    override suspend fun ensureSeedCatalog() = Unit
+    override suspend fun ensureSeedCatalog(): SyncResult = SyncResult.Success
     override suspend fun addToSelectedTests(testId: String) = Unit
     override suspend fun removeFromSelectedTests(testId: String) = Unit
+    override suspend fun saveTest(test: TestEntity): SyncResult = SyncResult.Success
+    override suspend fun deleteTest(testId: String): SyncResult = SyncResult.Success
+    override fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>> = flowOf(emptyList())
+    override suspend fun updateOrderStatus(orderId: String, itemType: String, itemId: String, status: String): SyncResult = SyncResult.Success
 }
 
 private fun previewCatalogViewModel() = TestCatalogViewModel(PreviewCatalogRepository)
@@ -94,7 +99,12 @@ private object PreviewHomeContentRepository : HomeContentRepository {
     )
     override fun observePackages(): Flow<List<PackageEntity>> = flowOf(packages)
     override fun observePackage(packageId: String): Flow<PackageEntity?> = flowOf(packages.firstOrNull { it.id == packageId })
-    override suspend fun ensureSeedHomeContent() = Unit
+    override suspend fun ensureSeedHomeContent(): SyncResult = SyncResult.Success
+    override suspend fun savePackage(pkg: PackageEntity): SyncResult = SyncResult.Success
+    override suspend fun deletePackage(packageId: String): SyncResult = SyncResult.Success
+    override suspend fun saveAdvertisement(ad: AdvertisementEntity): SyncResult = SyncResult.Success
+    override suspend fun deleteAdvertisement(adId: String): SyncResult = SyncResult.Success
+    override suspend fun seedFirestoreCollections(): SyncResult = SyncResult.Success
 }
 
 private object PreviewNotificationDao : NotificationDao {
@@ -127,7 +137,7 @@ private object PreviewUserProfileRepository : UserProfileRepository {
     override suspend fun saveProfile(profile: UserProfileEntity) = Unit
 }
 
-private fun previewProfileViewModel() = ProfileViewModel(PreviewUserProfileRepository)
+private fun previewProfileViewModel() = ProfileViewModel(PreviewUserProfileRepository, PreviewAuthRepository)
 
 private object PreviewBookingRepository : BookingRepository {
     override fun observeBookedItems(): Flow<List<BookedItem>> = flowOf(
@@ -203,10 +213,14 @@ private object PreviewAuthRepository : AuthRepository {
         shouldRememberSession: Boolean
     ) = AuthOperationResult.Success
 
+    override suspend fun adminLogin() = AuthOperationResult.Success
+
     override fun signOut() {
         authenticated.value = false
     }
 }
+
+private fun previewLoginViewModel() = LoginViewModel(PreviewAuthRepository, PreviewUserProfileRepository)
 
 @Preview(showBackground = true, name = "Login")
 @Composable
@@ -217,7 +231,7 @@ private fun LoginScreenPreview() {
             onLogin = {},
             onSignup = {},
             onForgotPassword = {},
-            viewModel = LoginViewModel(PreviewAuthRepository)
+            viewModel = previewLoginViewModel()
         )
     }
 }

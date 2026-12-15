@@ -34,6 +34,13 @@ import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.ui.NavDisplay
 import com.example.labcare.core.auth.AuthRepository
+import com.example.labcare.feature.admin.ui.AdminScreen
+import com.example.labcare.feature.admin.ui.AdminViewModel
+import com.example.labcare.feature.admin.ui.AddEditTestScreen
+import com.example.labcare.feature.admin.ui.AddEditPackageScreen
+import com.example.labcare.data.catalog.TestEntity
+import com.example.labcare.data.catalog.PackageEntity
+import org.koin.androidx.compose.koinViewModel
 import com.example.labcare.feature.auth.ui.ForgotPasswordScreen
 import com.example.labcare.feature.auth.ui.LoginScreen
 import com.example.labcare.feature.auth.ui.SignupScreen
@@ -97,6 +104,18 @@ private data object ProfileRoute : AppRoute {
 
 private data object NotificationsRoute : AppRoute {
     override val title = "Notifications"
+}
+
+private data object AdminRoute : AppRoute {
+    override val title = "Admin"
+}
+
+private data object AddEditTestRoute : AppRoute {
+    override val title = "Add/Edit Test"
+}
+
+private data object AddEditPackageRoute : AppRoute {
+    override val title = "Add/Edit Package"
 }
 
 private data object SearchRoute : AppRoute {
@@ -282,7 +301,57 @@ fun AppNavHost(authRepository: AuthRepository) {
                         onPrivacy = { navigate(PrivacySettingsRoute) },
                         onAbout = { navigate(AboutRoute) },
                         onHelp = { navigate(HelpRoute) },
-                        onNotifications = { navigate(NotificationsRoute) }
+                        onNotifications = { navigate(NotificationsRoute) },
+                        onAdmin = { navigate(AdminRoute) }
+                    )
+                }
+
+                var selectedTestToEdit by remember { mutableStateOf<TestEntity?>(null) }
+                var selectedPackageToEdit by remember { mutableStateOf<PackageEntity?>(null) }
+                val adminViewModel: AdminViewModel = koinViewModel()
+                val catalogTests by adminViewModel.tests.collectAsStateWithLifecycle()
+
+                entry<AdminRoute> {
+                    AdminScreen(
+                        onBack = { backStack.removeLastOrNull() },
+                        onAddTest = {
+                            selectedTestToEdit = null
+                            navigate(AddEditTestRoute)
+                        },
+                        onEditTest = { test ->
+                            selectedTestToEdit = test
+                            navigate(AddEditTestRoute)
+                        },
+                        onAddPackage = {
+                            selectedPackageToEdit = null
+                            navigate(AddEditPackageRoute)
+                        },
+                        onEditPackage = { pkg ->
+                            selectedPackageToEdit = pkg
+                            navigate(AddEditPackageRoute)
+                        },
+                        viewModel = adminViewModel
+                    )
+                }
+
+                entry<AddEditTestRoute> {
+                    AddEditTestScreen(
+                        testToEdit = selectedTestToEdit,
+                        onSave = { test ->
+                            adminViewModel.saveTest(test)
+                        },
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
+
+                entry<AddEditPackageRoute> {
+                    AddEditPackageScreen(
+                        packageToEdit = selectedPackageToEdit,
+                        availableTests = catalogTests,
+                        onSave = { pkg ->
+                            adminViewModel.savePackage(pkg)
+                        },
+                        onBack = { backStack.removeLastOrNull() }
                     )
                 }
 

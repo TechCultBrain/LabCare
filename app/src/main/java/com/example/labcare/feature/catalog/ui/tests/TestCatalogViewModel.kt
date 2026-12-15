@@ -22,10 +22,6 @@ class TestCatalogViewModel(
     private val _addingTestIds = MutableStateFlow<Set<String>>(emptySet())
     val addingTestIds = _addingTestIds.asStateFlow()
 
-    init {
-        viewModelScope.launch { repository.ensureSeedCatalog() }
-    }
-
     fun observeTest(testId: String) = repository.observeTest(testId)
 
     fun addToSelectedTests(test: TestEntity) {

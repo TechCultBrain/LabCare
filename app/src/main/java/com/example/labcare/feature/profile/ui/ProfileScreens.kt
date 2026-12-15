@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.net.Uri
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -24,9 +25,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AdminPanelSettings
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocationOn
+import androidx.compose.material.icons.automirrored.filled.Logout
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.PrivacyTip
@@ -73,6 +76,7 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.labcare.R
+import coil3.compose.AsyncImage
 import com.google.android.gms.tasks.CancellationTokenSource
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
@@ -89,9 +93,18 @@ fun ProfileScreen(
     onAbout: () -> Unit,
     onHelp: () -> Unit,
     onNotifications: () -> Unit,
+    onAdmin: () -> Unit = {},
     viewModel: ProfileViewModel = koinViewModel()
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
+    val uploadError by viewModel.uploadError.collectAsStateWithLifecycle()
+    val isUploadingImage by viewModel.isUploadingImage.collectAsStateWithLifecycle()
+    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) viewModel.uploadProfileImage(uri)
+    }
+    androidx.compose.runtime.LaunchedEffect(viewModel) {
+        viewModel.refreshAdminRole()
+    }
     var editing by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
@@ -116,13 +129,23 @@ fun ProfileScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Image(
-                    painter = painterResource(R.drawable.ic_avatar_plc),
-                    contentDescription = "Profile photo placeholder",
+                AsyncImage(
+                    model = profile?.profileImageUrl?.takeIf(String::isNotBlank),
+                    contentDescription = "Profile photo. Tap to change",
+                    placeholder = painterResource(R.drawable.ic_avatar_plc),
+                    error = painterResource(R.drawable.ic_avatar_plc),
+                    fallback = painterResource(R.drawable.ic_avatar_plc),
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .size(112.dp)
                         .clip(CircleShape)
+                        .clickable(enabled = !isUploadingImage) { photoPicker.launch("image/*") }
                 )
+                TextButton(
+                    onClick = { photoPicker.launch("image/*") },
+                    enabled = !isUploadingImage
+                ) { Text(if (isUploadingImage) "Uploading photo…" else "Change photo") }
+                uploadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(
                     profile?.name?.takeIf(String::isNotBlank) ?: "Your Profile",
                     style = MaterialTheme.typography.headlineSmall,
@@ -179,6 +202,13 @@ fun ProfileScreen(
                 }
             }
 
+            if (profile?.isAdmin == true) {
+                ProfileMenuRow(
+                    title = "Admin Dashboard",
+                    icon = { Icon(Icons.Filled.AdminPanelSettings, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    onClick = onAdmin
+                )
+            }
             ProfileMenuRow(
                 title = "Address Settings",
                 icon = { Icon(Icons.Filled.LocationOn, contentDescription = null) },
@@ -198,6 +228,11 @@ fun ProfileScreen(
                 title = "Help & Support",
                 icon = { Icon(Icons.Filled.SupportAgent, contentDescription = null) },
                 onClick = onHelp
+            )
+            ProfileMenuRow(
+                title = "Log Out",
+                icon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null, tint = MaterialTheme.colorScheme.error) },
+                onClick = { viewModel.signOut() }
             )
             Spacer(Modifier.height(12.dp))
         }

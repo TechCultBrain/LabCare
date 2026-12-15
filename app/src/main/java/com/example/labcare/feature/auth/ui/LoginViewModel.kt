@@ -5,10 +5,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.labcare.core.auth.AuthOperationResult
 import com.example.labcare.core.auth.AuthRepository
+import com.example.labcare.data.catalog.UserProfileEntity
+import com.example.labcare.data.catalog.UserProfileRepository
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 
 data class LoginUiState(
     val email: String = "",
@@ -22,7 +28,8 @@ data class LoginUiState(
 )
 
 class LoginViewModel(
-    private val authRepository: AuthRepository
+    private val authRepository: AuthRepository,
+    private val userProfileRepository: UserProfileRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         LoginUiState(
@@ -66,7 +73,10 @@ class LoginViewModel(
                     shouldRememberSession = _uiState.value.rememberMe
                 )
             ) {
-                AuthOperationResult.Success -> onSuccess()
+                AuthOperationResult.Success -> {
+                    checkAndSyncAdminRole()
+                    onSuccess()
+                }
                 is AuthOperationResult.Failure -> {
                     _uiState.update { it.copy(errorMessage = result.message) }
                 }
@@ -82,22 +92,43 @@ class LoginViewModel(
     fun signIn(onSuccess: () -> Unit) {
         if (_uiState.value.isLoading || !validate()) return
         val state = _uiState.value
+        val email = state.email.trim()
+
         viewModelScope.launch {
             _uiState.update { it.copy(isLoading = true, errorMessage = null) }
             when (
                 val result = authRepository.signIn(
-                    email = state.email.trim(),
+                    email = email,
                     password = state.password,
                     shouldRememberSession = state.rememberMe
                 )
             ) {
-                AuthOperationResult.Success -> onSuccess()
+                AuthOperationResult.Success -> {
+                    checkAndSyncAdminRole()
+                    onSuccess()
+                }
                 is AuthOperationResult.Failure -> {
                     _uiState.update { it.copy(errorMessage = result.message) }
                 }
             }
             _uiState.update { it.copy(isLoading = false) }
         }
+    }
+
+    private suspend fun checkAndSyncAdminRole() {
+        try {
+            val firestore = FirebaseFirestore.getInstance()
+            val currentUser = FirebaseAuth.getInstance().currentUser
+            if (currentUser != null) {
+                val uid = currentUser.uid
+                val userDocRef = firestore.collection("users").document(uid)
+                val docSnapshot = userDocRef.get().await()
+                val remoteIsAdmin = docSnapshot.getBoolean("isAdmin") == true
+
+                val profile = userProfileRepository.observeProfile().first() ?: UserProfileEntity()
+                userProfileRepository.saveProfile(profile.copy(isAdmin = remoteIsAdmin))
+            }
+        } catch (_: Exception) {}
     }
 
     fun validate(): Boolean {

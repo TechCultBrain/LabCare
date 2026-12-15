@@ -6,11 +6,13 @@ import com.example.labcare.core.auth.AuthSessionStore
 import com.example.labcare.data.auth.FirebaseAuthRepository
 import com.example.labcare.data.auth.SharedPreferencesAuthRepository
 import com.example.labcare.data.catalog.LabCareDatabase
+import com.example.labcare.data.catalog.FirestoreCatalogSync
+import com.example.labcare.data.catalog.FirestoreUserSync
 import com.example.labcare.data.catalog.HealthReadingRepository
 import com.example.labcare.data.catalog.NotificationRepository
 import com.example.labcare.feature.myhealth.ui.MyHealthViewModel
 import com.example.labcare.feature.home.ui.NotificationViewModel
-import com.example.labcare.data.catalog.FirebaseTestCatalogRepository
+import com.example.labcare.data.catalog.TestCatalogRepositoryImpl
 import com.example.labcare.data.catalog.CartRepository
 import com.example.labcare.data.catalog.RoomCartRepository
 import com.example.labcare.data.catalog.BookingRepository
@@ -21,8 +23,9 @@ import com.example.labcare.data.catalog.TestCatalogRepository
 import com.example.labcare.data.catalog.UserProfileRepository
 import com.example.labcare.data.catalog.RoomUserProfileRepository
 import com.example.labcare.data.catalog.HomeContentRepository
-import com.example.labcare.data.catalog.FirebaseHomeContentRepository
+import com.example.labcare.data.catalog.HomeContentRepositoryImpl
 import com.example.labcare.feature.home.ui.HomeViewModel
+import com.example.labcare.feature.admin.ui.AdminViewModel
 import com.example.labcare.feature.profile.ui.ProfileViewModel
 import com.example.labcare.feature.catalog.ui.tests.TestCatalogViewModel
 import com.example.labcare.feature.cart.ui.CartViewModel
@@ -50,6 +53,7 @@ private val appModule = module {
     viewModelOf(::ProfileViewModel)
     viewModelOf(::MyHealthViewModel)
     viewModelOf(::NotificationViewModel)
+    viewModelOf(::AdminViewModel)
     single {
         Room.databaseBuilder(androidContext(), LabCareDatabase::class.java, "labcare.db")
             .addMigrations(
@@ -60,17 +64,23 @@ private val appModule = module {
                 LabCareDatabase.MIGRATION_5_6,
                 LabCareDatabase.MIGRATION_6_7,
                 LabCareDatabase.MIGRATION_7_8,
-                LabCareDatabase.MIGRATION_8_9
+                LabCareDatabase.MIGRATION_8_9,
+                LabCareDatabase.MIGRATION_9_10,
+                LabCareDatabase.MIGRATION_10_11,
+                LabCareDatabase.MIGRATION_11_12,
+                LabCareDatabase.MIGRATION_12_13
             )
             .build()
     }
     single<TestCatalogDao> { get<LabCareDatabase>().testCatalogDao() }
+    single { FirestoreCatalogSync(get()) }
+    single { FirestoreUserSync(get()) }
     single { HealthReadingRepository(get<LabCareDatabase>().healthReadingDao()) }
     single { NotificationRepository(get<LabCareDatabase>().notificationDao()) }
-    single<TestCatalogRepository> { FirebaseTestCatalogRepository(get()) }
+    single<TestCatalogRepository> { TestCatalogRepositoryImpl(get()) }
     single<CartRepository> { RoomCartRepository(get(), get()) }
     single<BookingRepository> { RoomBookingRepository(get()) }
-    single<HomeContentRepository> { FirebaseHomeContentRepository(get()) }
+    single<HomeContentRepository> { HomeContentRepositoryImpl(get()) }
     single<UserProfileRepository> { RoomUserProfileRepository(get()) }
     single<AuthSessionStore> { SharedPreferencesAuthRepository(get()) }
     single<AuthRepository> { FirebaseAuthRepository(get(), get()) }
@@ -79,9 +89,11 @@ private val appModule = module {
 class LabCareApplication : Application() {
     override fun onCreate() {
         super.onCreate()
-        startKoin {
+        val koinApplication = startKoin {
             androidContext(this@LabCareApplication)
             modules(appModule)
         }
+        koinApplication.koin.get<FirestoreCatalogSync>().begin()
+        koinApplication.koin.get<FirestoreUserSync>().begin()
     }
 }
