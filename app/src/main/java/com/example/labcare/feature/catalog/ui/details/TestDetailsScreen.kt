@@ -14,13 +14,8 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.rounded.ChevronLeft
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -37,10 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil3.compose.AsyncImage
 import com.example.labcare.R
-import com.example.labcare.data.catalog.TestEntity
-import com.example.labcare.feature.catalog.ui.tests.TestCatalogViewModel
-import com.example.labcare.feature.cart.ui.CartViewModel
 import com.example.labcare.data.catalog.CartItemType
+import com.example.labcare.data.catalog.TestEntity
+import com.example.labcare.feature.cart.ui.CartViewModel
+import com.example.labcare.feature.catalog.ui.tests.TestCatalogViewModel
 import com.example.labcare.ui.components.LabCareButton
 import org.koin.androidx.compose.koinViewModel
 
@@ -58,7 +53,10 @@ fun TestDetailsScreen(
     Scaffold { padding ->
         if (test == null) {
             Column(
-                modifier = Modifier.fillMaxSize().padding(padding).padding(24.dp),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .padding(24.dp),
                 verticalArrangement = Arrangement.Center,
                 horizontalAlignment = Alignment.CenterHorizontally
             ) { Text("Loading test details…", style = MaterialTheme.typography.bodyLarge) }
@@ -88,11 +86,13 @@ private fun TestDetailsContent(
     Column(modifier = modifier) {
         com.example.labcare.ui.components.LabCareHeader(
             title = "Test Overview",
-            subtitle = "A closer look at test",
             onBack = onBack
         )
         LazyColumn(
-            modifier = Modifier.weight(1f).padding(horizontal = 20.dp),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 16.dp),
+
             verticalArrangement = Arrangement.spacedBy(18.dp)
         ) {
             item {
@@ -103,7 +103,9 @@ private fun TestDetailsContent(
                         placeholder = painterResource(R.drawable.ic_testplc),
                         error = painterResource(R.drawable.ic_testplc),
                         contentScale = ContentScale.Crop,
-                        modifier = Modifier.size(112.dp).clip(CircleShape)
+                        modifier = Modifier
+                            .size(112.dp)
+                            .clip(CircleShape)
                     )
                     Spacer(Modifier.width(18.dp))
                     Column {
@@ -118,7 +120,9 @@ private fun TestDetailsContent(
                 Spacer(Modifier.height(8.dp))
                 test.parameters.chunked(2).forEach { row ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
                         row.forEach { parameter ->
@@ -151,7 +155,11 @@ private fun TestDetailsContent(
                 }
             }
         }
-        LabCareButton(onClick = onAdd, enabled = !inCart, modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp, horizontal = 16.dp)) {
+        LabCareButton(
+            onClick = onAdd, enabled = !inCart, modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 16.dp, horizontal = 16.dp)
+        ) {
             Text(if (inCart) "In cart" else "Add to cart")
         }
     }
@@ -173,7 +181,9 @@ fun PackageDetailsScreen(
 
     if (packageDetails == null) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(24.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -183,16 +193,13 @@ fun PackageDetailsScreen(
         Column(modifier = Modifier.fillMaxSize()) {
             com.example.labcare.ui.components.LabCareHeader(
             title = "Package Overview",
-            subtitle = "A closer look at your care plan",
             onBack = onBack
         )
 
             LazyColumn(
                 modifier = Modifier.weight(1f),
                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
-                    start = 20.dp,
-                    end = 20.dp,
-                    bottom = 28.dp
+                    horizontal = 16.dp, vertical = 16.dp
                 ),
                 verticalArrangement = Arrangement.spacedBy(18.dp)
             ) {
@@ -208,7 +215,9 @@ fun PackageDetailsScreen(
                             placeholder = painterResource(R.drawable.ic_testplc),
                             error = painterResource(R.drawable.ic_testplc),
                             contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth().height(190.dp)
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(190.dp)
                         )
                     }
                 }
@@ -252,7 +261,9 @@ fun PackageDetailsScreen(
                         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
                     ) {
                         Row(
-                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
@@ -277,7 +288,9 @@ fun PackageDetailsScreen(
                                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
                             ) {
                                 Row(
-                                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 14.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Text(
@@ -300,7 +313,9 @@ fun PackageDetailsScreen(
                     onOpenCart()
                 },
                 enabled = !inCart,
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
             ) {
                 Text(if (inCart) "In cart" else "Add to cart")
             }

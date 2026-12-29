@@ -1,6 +1,5 @@
 package com.example.labcare.feature.mytests.ui
 
-import android.R
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -49,6 +48,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.labcare.data.catalog.BookedItem
+import com.example.labcare.ui.theme.spacing
 import org.koin.androidx.compose.koinViewModel
 import java.text.DateFormat
 import java.util.Date
@@ -58,23 +58,23 @@ fun MyTestsScreen(
     onOpenBooking: (String, String, String) -> Unit = { _, _, _ -> },
     viewModel: MyTestsViewModel = koinViewModel()
 ) {
+    val padding= MaterialTheme.spacing
     val bookings by viewModel.bookings.collectAsStateWithLifecycle()
     var selectedStage by remember { mutableStateOf(BookingStage.ALL) }
     val visibleBookings =
         bookings.filter { selectedStage == BookingStage.ALL || it.stage() == selectedStage }
     Column(
         modifier = Modifier
-            .fillMaxSize()
-            .padding( start = 16.dp, end = 16.dp)
+            .fillMaxSize().padding(horizontal = 16.dp)
     ) {
         com.example.labcare.ui.components.LabCareHeader(
             title = "My Tests",
-            subtitle = "Your booked Tests and Packages",
+            subtitle = "View your tests and packages",
             leadingIcon = painterResource(com.example.labcare.R.drawable.lab_medical_test_svgrepo_com),
             leadingIconDescription = "My Tests"
         )
         LazyRow(
-            contentPadding = PaddingValues(top = 8.dp, bottom = 6.dp),
+            contentPadding = PaddingValues(padding.large),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(BookingStage.entries) { stage ->
@@ -94,7 +94,7 @@ fun MyTestsScreen(
             Text("No bookings in this stage.", modifier = Modifier.padding(top = 32.dp))
         } else {
             LazyColumn(
-                modifier = Modifier.padding(top = 12.dp),
+                modifier = Modifier.padding(top = 12.dp,bottom=12.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(
@@ -257,11 +257,13 @@ fun BookingDetailsScreen(
                                 fontWeight = FontWeight.SemiBold
                             )
                             TimelineStep("Booked", booking.order.createdAtEpochMillis)
-                            TimelineStep(
-                                "Sample collected",
-                                booking.item.sampleCollectedAtEpochMillis
-                            )
-                            TimelineStep("Report ready", booking.item.reportReadyAtEpochMillis)
+                            val sampleCollectedTime = booking.item.sampleCollectedAtEpochMillis
+                                ?: if (booking.item.status == "SAMPLE_COLLECTED" || booking.item.status == "REPORT_READY" || booking.item.status == "DELIVERED") booking.order.createdAtEpochMillis else null
+                            TimelineStep("Sample collected", sampleCollectedTime)
+
+                            val reportReadyTime = booking.item.reportReadyAtEpochMillis
+                                ?: if (booking.item.status == "REPORT_READY" || booking.item.status == "DELIVERED") booking.order.createdAtEpochMillis else null
+                            TimelineStep("Report ready", reportReadyTime)
                         }
                     }
                 }

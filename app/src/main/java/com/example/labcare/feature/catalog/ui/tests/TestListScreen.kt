@@ -2,12 +2,12 @@ package com.example.labcare.feature.catalog.ui.tests
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -15,20 +15,14 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.rounded.ChevronLeft
-import androidx.compose.material.icons.rounded.ChevronRight
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -41,7 +35,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +42,7 @@ import coil3.compose.AsyncImage
 import com.example.labcare.R
 import com.example.labcare.data.catalog.TestEntity
 import com.example.labcare.ui.components.LabCareButton
+import com.example.labcare.ui.theme.spacing
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -70,55 +64,63 @@ fun TestListScreen(
                 it.parameters.any { parameter -> parameter.contains(query, ignoreCase = true) }
         }
     }
+    val spacing = MaterialTheme.spacing
 
     Scaffold { padding ->
         Column(
             modifier = Modifier.fillMaxSize(),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
 
             com.example.labcare.ui.components.LabCareHeader(
             title = "Test List",
-            subtitle = "List all the tests",
             onBack = onBackClick
         )
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 16.dp)) {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.weight(1f),
-                    singleLine = true,
-                    shape = RoundedCornerShape(24.dp),
-                    placeholder = { Text("Search Test") },
-                    leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
-                )
-            }
-            LazyColumn(
-                modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(14.dp)
+            Column(
+                modifier = Modifier.padding(horizontal = spacing.large),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                items(visibleTests, key = { it.id }) { test ->
-                    TestListCard(
-                        test = test,
-                        inCart = test.id in selectedIds,
-                        adding = test.id in addingIds,
-                        onDetails = { onTestSelected(test.id) },
-                        onAdd = { viewModel.addToSelectedTests(test) }
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                ) {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        shape = RoundedCornerShape(24.dp),
+                        placeholder = { Text("Search Test") },
+                        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
                     )
                 }
-                if (visibleTests.isEmpty()) {
-                    item {
-                        Text(
-                            text = if (tests.isEmpty()) "Loading tests…" else "No tests match your search.",
-                            style = MaterialTheme.typography.bodyLarge,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(vertical = 24.dp)
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                ) {
+                    items(visibleTests, key = { it.id }) { test ->
+                        TestListCard(
+                            test = test,
+                            inCart = test.id in selectedIds,
+                            adding = test.id in addingIds,
+                            onDetails = { onTestSelected(test.id) },
+                            onAdd = { viewModel.addToSelectedTests(test) }
                         )
                     }
+                    if (visibleTests.isEmpty()) {
+                        item {
+                            Text(
+                                text = if (tests.isEmpty()) "Loading tests…" else "No tests match your search.",
+                                style = MaterialTheme.typography.bodyLarge,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 24.dp)
+                            )
+                        }
+                    }
+                    item { Spacer(Modifier.height(12.dp)) }
                 }
-                item { Spacer(Modifier.height(12.dp)) }
             }
         }
+
     }
 }
 
@@ -137,7 +139,9 @@ private fun TestListCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(14.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             AsyncImage(
@@ -146,7 +150,9 @@ private fun TestListCard(
                 placeholder = painterResource(R.drawable.ic_testplc),
                 error = painterResource(R.drawable.ic_testplc),
                 contentScale = ContentScale.Crop,
-                modifier = Modifier.size(76.dp).clip(CircleShape)
+                modifier = Modifier
+                    .size(76.dp)
+                    .clip(CircleShape)
             )
             Spacer(Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {

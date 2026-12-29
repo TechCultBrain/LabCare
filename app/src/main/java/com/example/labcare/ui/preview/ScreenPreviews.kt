@@ -75,8 +75,6 @@ private object PreviewCatalogRepository : TestCatalogRepository {
     override suspend fun removeFromSelectedTests(testId: String) = Unit
     override suspend fun saveTest(test: TestEntity): SyncResult = SyncResult.Success
     override suspend fun deleteTest(testId: String): SyncResult = SyncResult.Success
-    override fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>> = flowOf(emptyList())
-    override suspend fun updateOrderStatus(orderId: String, itemType: String, itemId: String, status: String): SyncResult = SyncResult.Success
 }
 
 private fun previewCatalogViewModel() = TestCatalogViewModel(PreviewCatalogRepository)
@@ -137,7 +135,12 @@ private object PreviewUserProfileRepository : UserProfileRepository {
     override suspend fun saveProfile(profile: UserProfileEntity) = Unit
 }
 
-private fun previewProfileViewModel() = ProfileViewModel(PreviewUserProfileRepository, PreviewAuthRepository)
+private object PreviewRemoteProfileRepository : com.example.labcare.data.catalog.ProfileRemoteRepository {
+    override suspend fun syncAdminRole() = Unit
+    override suspend fun uploadProfileImage(uri: android.net.Uri) = Unit
+}
+
+private fun previewProfileViewModel() = ProfileViewModel(PreviewUserProfileRepository, PreviewAuthRepository, PreviewRemoteProfileRepository)
 
 private object PreviewBookingRepository : BookingRepository {
     override fun observeBookedItems(): Flow<List<BookedItem>> = flowOf(
@@ -220,7 +223,7 @@ private object PreviewAuthRepository : AuthRepository {
     }
 }
 
-private fun previewLoginViewModel() = LoginViewModel(PreviewAuthRepository, PreviewUserProfileRepository)
+private fun previewLoginViewModel() = LoginViewModel(PreviewAuthRepository, PreviewRemoteProfileRepository)
 
 @Preview(showBackground = true, name = "Login")
 @Composable
@@ -333,8 +336,8 @@ private fun HomeScreenPreview() {
                 AdvertisementEntity("home-checkup", "Routine care", "Explore packages for your regular checkup.", "View packages", "packages", "", 1)
             ),
             tests = listOf(
-                TestEntity("lipid-profile", "Lipid Profile", "", "Cholesterol and triglycerides.", listOf("Cholesterol"), 49900, "4 to 5 hours"),
-                TestEntity("cbc", "Complete Blood Count", "", "Blood cell count.", listOf("CBC"), 35000, "6 to 8 hours"),
+                TestEntity("lipid-profile", "Lipid Profile", "", "Cholesterol and triglycerides.", listOf("Cholesterol,blood,"), 49900, "4 to 5 hours"),
+                TestEntity("cbc", "Complete Blood Count", "", "Blood cell count.", listOf("CBC,test"), 35000, "6 to 8 hours"),
                 TestEntity("thyroid-profile", "Thyroid Profile", "", "Thyroid hormone levels.", listOf("TSH"), 55000, "Within 24 hours")
             ),
             packages = listOf(

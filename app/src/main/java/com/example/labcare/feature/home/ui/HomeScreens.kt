@@ -1,8 +1,7 @@
 package com.example.labcare.feature.home.ui
 
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -16,7 +15,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
@@ -26,14 +24,10 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.NotificationsNone
 import androidx.compose.material.icons.filled.Search
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -48,7 +42,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,7 +50,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -71,9 +63,12 @@ import com.example.labcare.R
 import com.example.labcare.data.catalog.AdvertisementEntity
 import com.example.labcare.data.catalog.PackageEntity
 import com.example.labcare.data.catalog.TestEntity
-import kotlinx.coroutines.delay
+import com.example.labcare.ui.components.LabCareHeader
+import com.example.labcare.ui.theme.spacing
 import org.koin.androidx.compose.koinViewModel
-import kotlin.time.Duration.Companion.milliseconds
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 @Composable
 fun HomeScreen(
@@ -83,8 +78,9 @@ fun HomeScreen(
     onViewAllPackages: () -> Unit,
     onTestSelected: (String) -> Unit = {},
     onPackageSelected: (String) -> Unit = {},
-    viewModel: HomeViewModel = koinViewModel()
+    viewModel: HomeViewModel = koinViewModel(),
 ) {
+    val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val tests by viewModel.tests.collectAsStateWithLifecycle()
     val advertisements by viewModel.advertisements.collectAsStateWithLifecycle()
     val packages by viewModel.packages.collectAsStateWithLifecycle()
@@ -92,6 +88,7 @@ fun HomeScreen(
 
     HomeScreenContent(
         advertisements = advertisements,
+        isLoading = isLoading,
         tests = tests,
         packages = packages,
         unreadCount = unreadCount,
@@ -115,36 +112,28 @@ fun HomeScreenContent(
     onViewAllTests: () -> Unit,
     onViewAllPackages: () -> Unit,
     onTestSelected: (String) -> Unit,
-    onPackageSelected: (String) -> Unit
+    onPackageSelected: (String) -> Unit,
+    isLoading: Boolean = false
 ) {
+    val spacing = MaterialTheme.spacing
+    val availableTests = tests.filter { it.isAvailable }
+    val availablePackages = packages.filter { it.isAvailable }
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 36.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+        contentPadding = PaddingValues(horizontal = spacing.large),
+        verticalArrangement = Arrangement.spacedBy(spacing.medium)
     ) {
         item {
-            com.example.labcare.ui.components.LabCareHeader(
-                title = "Welcome",
-                subtitle = "Your health journey starts here",
+            LabCareHeader(
+                title = "LabCare",
+                subtitle = "Care that fits your day",
                 leadingIcon = painterResource(R.drawable.ic_logo),
                 leadingIconDescription = "LabCare",
                 trailingContent = {
                     IconButton(onClick = onNotifications) {
-                        BadgedBox(
-                            badge = {
-                                if (unreadCount > 0) {
-                                    Badge(
-                                        modifier = Modifier.offset(x = (-1).dp, y = 1
-
-
-
-                                            .dp)
-                                    ) {
-                                        Text(if (unreadCount > 99) "99+" else unreadCount.toString())
-                                    }
-                                }
-                            }
-                        ) {
+                        BadgedBox(badge = {
+                            if (unreadCount > 0) Badge { Text(if (unreadCount > 99) "99+" else unreadCount.toString()) }
+                        }) {
                             Icon(Icons.Filled.NotificationsNone, contentDescription = "Notifications")
                         }
                     }
@@ -155,161 +144,238 @@ fun HomeScreenContent(
             Card(
                 onClick = onSearch,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(28.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
                 Row(
-                    modifier = Modifier
+                    Modifier
                         .fillMaxWidth()
-                        .height(56.dp)
-                        .padding(horizontal = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                        .height(52.dp)
+                        .padding(horizontal = spacing.large),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(spacing.medium)
                 ) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    Icon(Icons.Filled.Search, null, tint = MaterialTheme.colorScheme.primary)
+                    Text(
+                        "Search tests and packages",
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Spacer(Modifier.width(12.dp))
-                    Text("Search", color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
-        if (advertisements.isNotEmpty()) {
-            item { AdvertisementCarousel(advertisements, onViewAllTests, onViewAllPackages) }
+        item {
+            if (isLoading && advertisements.isEmpty()) {
+                HomeShimmer(
+                    Modifier
+                        .fillMaxWidth()
+                        .height(156.dp)
+                )
+            } else {
+                AdvertisementCarousel(advertisements, onViewAllTests, onViewAllPackages)
+            }
         }
-        item { HomeSectionHeader(title = "Available Tests", onViewAll = onViewAllTests) }
-        if (tests.isNotEmpty()) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(tests.take(3), key = { it.id }) { test ->
-                        TestPreviewCard(test = test, onClick = { onTestSelected(test.id) })
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                HomeSectionHeader("Available tests", onViewAllTests)
+                when {
+                    isLoading && availableTests.isEmpty() -> HomeLoadingRow()
+                    availableTests.isEmpty() -> HomeEmptyCard(
+                        "No tests available",
+                        "New lab tests will appear here when available."
+                    )
+
+                    else -> LazyRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(spacing.medium)
+                    ) {
+                        items(availableTests.take(3), key = { it.id }) { test ->
+                            TestPreviewCard(
+                                test,
+                                Modifier.width(150.dp)
+                            ) { onTestSelected(test.id) }
+                        }
                     }
                 }
             }
         }
-        item { HomeSectionHeader(title = "Packages", onViewAll = onViewAllPackages) }
-        if (packages.isNotEmpty()) {
-            item {
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    items(packages.take(3), key = { it.id }) { healthPackage ->
-                        PackagePreviewCard(
-                            healthPackage = healthPackage,
-                            onClick = { onPackageSelected(healthPackage.id) }
-                        )
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(spacing.extraSmall)) {
+                HomeSectionHeader("Health packages", onViewAllPackages)
+                when {
+                    isLoading && availablePackages.isEmpty() -> HomeLoadingRow()
+                    availablePackages.isEmpty() -> HomeEmptyCard(
+                        "No packages available",
+                        "Health packages will appear here when available."
+                    )
+
+                    else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(spacing.medium)) {
+                        items(availablePackages.take(3), key = { it.id }) { pkg ->
+                            PackagePreviewCard(
+                                pkg,
+                                Modifier.width(320.dp)
+                            ) { onPackageSelected(pkg.id) }
+                        }
                     }
                 }
             }
+        }
+        item { Spacer(Modifier.height(spacing.small)) }
+    }
+}
+
+@Composable
+private fun HomeEmptyCard(title: String, message: String) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
+    ) {
+        Column(
+            Modifier.padding(MaterialTheme.spacing.large),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.extraSmall)
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                message,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
         }
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun HomeLoadingRow() {
+    Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
+        repeat(2) {
+            HomeShimmer(
+                Modifier
+                    .weight(1f)
+                    .height(180.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun HomeShimmer(modifier: Modifier = Modifier) {
+    val transition = androidx.compose.animation.core.rememberInfiniteTransition(label = "Loading")
+    val progress by transition.animateFloat(
+        initialValue = -500f, targetValue = 1000f,
+        animationSpec = androidx.compose.animation.core.infiniteRepeatable(
+            animation = androidx.compose.animation.core.tween(
+                1200,
+                easing = androidx.compose.animation.core.LinearEasing
+            )
+        ), label = "Shimmer"
+    )
+    val base = MaterialTheme.colorScheme.surfaceContainerHigh
+    Box(
+        modifier
+            .clip(RoundedCornerShape(16.dp))
+            .background(
+                Brush.linearGradient(
+                    colors = listOf(base, MaterialTheme.colorScheme.surface, base),
+                    start = androidx.compose.ui.geometry.Offset(progress, 0f),
+                    end = androidx.compose.ui.geometry.Offset(progress + 500f, 300f)
+                )
+            )
+            .semantics { contentDescription = "Loading content" })
+}
+
 @Composable
 private fun AdvertisementCarousel(
     advertisements: List<AdvertisementEntity>,
     onExploreTests: () -> Unit,
     onExplorePackages: () -> Unit
 ) {
-    val pagerState = rememberPagerState(pageCount = { advertisements.size })
-    LaunchedEffect(advertisements.size) {
-        if (advertisements.size > 1) {
-            while (true) {
-                delay(4_500.milliseconds)
-                pagerState.animateScrollToPage((pagerState.currentPage + 1) % advertisements.size)
-            }
-        }
-    }
-    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxWidth(),
-            pageSpacing = 10.dp
-        ) { page ->
-            val ad = advertisements[page]
-            val background = Brush.linearGradient(
-                listOf(MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.tertiary)
+    val cards = advertisements.ifEmpty {
+        listOf(
+            AdvertisementEntity(
+                "welcome", "Your next step to better health",
+                "Explore available tests and health packages, all in one place.",
+                "Explore tests", "tests", "", 0
             )
+        )
+    }
+    val pagerState = rememberPagerState(pageCount = { cards.size })
+    Column(verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+        HorizontalPager(state = pagerState, pageSpacing = MaterialTheme.spacing.medium) { page ->
+            val ad = cards[page]
             Card(
+                shape = RoundedCornerShape(20.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 8.dp)
-                    .height(164.dp),
-                shape = RoundedCornerShape(22.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primary)
+                    .height(170.dp)
             ) {
                 Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(background)
-                        .padding(18.dp)
+                    Modifier
+                        .fillMaxWidth()
+                        .background(
+                            Brush.linearGradient(
+                                listOf(
+                                    MaterialTheme.colorScheme.primaryContainer,
+                                    MaterialTheme.colorScheme.secondaryContainer
+                                )
+                            )
+                        )
                 ) {
                     if (ad.imageUrl.isNotBlank()) {
                         AsyncImage(
-                            model = ad.imageUrl,
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .clip(RoundedCornerShape(22.dp))
+                            ad.imageUrl, null, contentScale = ContentScale.Crop,
+                            modifier = Modifier.matchParentSize()
                         )
                         Box(
-                            modifier = Modifier
-                                .fillMaxSize()
-                                .background(Color.Black.copy(alpha = 0.35f))
-                                .clip(RoundedCornerShape(22.dp))
+                            Modifier
+                                .matchParentSize()
+                                .background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.92f))
                         )
                     }
                     Column(
-                        modifier = Modifier.fillMaxWidth(0.9f),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                        Modifier.padding(MaterialTheme.spacing.large),
+                        verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
                     ) {
+                        Text(
+                            if (advertisements.isEmpty()) "WELCOME TO LABCARE" else "FEATURED",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
                         Text(
                             ad.title,
                             style = MaterialTheme.typography.titleLarge,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            maxLines = 1
+                            fontWeight = FontWeight.SemiBold,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-
                         Text(
-                            ad.message,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
+                            ad.message, style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
-                        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-
-                            TextButton(onClick = if (ad.actionLabel == "Test") onExploreTests else onExplorePackages) {
-                                Text(
-                                    "Explore ${ad.actionTarget} ->",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                    color = MaterialTheme.colorScheme.onPrimary
+                        TextButton(
+                            onClick = if (ad.actionTarget.contains(
+                                    "package",
+                                    ignoreCase = true
                                 )
-                            }
+                            ) onExplorePackages else onExploreTests,
+                            contentPadding = PaddingValues(0.dp)
+                        ) {
+                            Text(ad.actionLabel.ifBlank { "Explore" } + " →")
                         }
-
-
                     }
-
                 }
             }
         }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
+        if (cards.size > 1) Row(
+            Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.Center
         ) {
-            advertisements.indices.forEach { index ->
+            cards.indices.forEach { index ->
                 Box(
-                    modifier = Modifier
+                    Modifier
                         .padding(horizontal = 3.dp)
                         .size(if (pagerState.currentPage == index) 16.dp else 6.dp, 6.dp)
                         .clip(CircleShape)
-                        .background(
-                            if (pagerState.currentPage == index) MaterialTheme.colorScheme.primary
-                            else MaterialTheme.colorScheme.outlineVariant
-                        )
+                        .background(if (pagerState.currentPage == index) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant)
                 )
             }
         }
@@ -318,140 +384,123 @@ private fun AdvertisementCarousel(
 
 @Composable
 private fun HomeSectionHeader(title: String, onViewAll: () -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f)
+        )
         TextButton(
             onClick = onViewAll,
-            modifier = Modifier.semantics { contentDescription = "View all $title" },
-            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.secondary)
-        ) { Text("View all") }
+            modifier = Modifier.semantics {
+                contentDescription = "View all $title"
+            }) { Text("View all") }
     }
 }
 
 @Composable
-private fun TestPreviewCard(test: TestEntity, onClick: () -> Unit) {
+private fun TestPreviewCard(test: TestEntity, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(
-        modifier = Modifier
-            .width(150.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        onClick = onClick,
+        modifier = modifier.padding(bottom = 4.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
         Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            Modifier.padding(MaterialTheme.spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
         ) {
-            AsyncImage(
-                model = test.imageUrl.takeIf(String::isNotBlank) ?: R.drawable.ic_testplc,
-                contentDescription = test.name,
-                placeholder = painterResource(R.drawable.ic_testplc),
-                error = painterResource(R.drawable.ic_testplc),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(64.dp)
-                    .clip(CircleShape)
+            CatalogRoundImage(test.imageUrl, Modifier.size(64.dp))
+            Text(
+                test.name, style = MaterialTheme.typography.titleMedium,
+                maxLines = 1, overflow = TextOverflow.Ellipsis, fontWeight = FontWeight.SemiBold
             )
             Text(
-                test.name,
-                style = MaterialTheme.typography.titleMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Text(
-                test.description,
-                style = MaterialTheme.typography.bodySmall,
+                test.description, style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis
+                minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis
             )
             Button(
                 onClick = onClick,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(36.dp)
-                    .semantics { contentDescription = "Book Now for ${test.name}" },
-                shape = RoundedCornerShape(20.dp),
-                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(8.dp),
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
-            ) { Text("Book Now", fontWeight = FontWeight.Bold) }
+            ) { Text("Book Now", style = MaterialTheme.typography.labelLarge) }
         }
     }
 }
 
 @Composable
-private fun PackagePreviewCard(healthPackage: PackageEntity, onClick: () -> Unit) {
+private fun PackagePreviewCard(
+    healthPackage: PackageEntity,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    val tests = healthPackage.testNames.asSequence()
+        .flatMap { it.split(',') }
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toList()
     Card(
-        modifier = Modifier
-            .width(320.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        onClick = onClick,
+        modifier = modifier.padding(bottom = 4.dp),
+        shape = RoundedCornerShape(8.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+        elevation = CardDefaults.cardElevation(defaultElevation = 3.dp)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            Modifier.padding(MaterialTheme.spacing.medium),
+            verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
         ) {
-            AsyncImage(
-                model = healthPackage.imageUrl.takeIf(String::isNotBlank) ?: R.drawable.ic_testplc,
-                contentDescription = healthPackage.name,
-                placeholder = painterResource(R.drawable.ic_testplc),
-                error = painterResource(R.drawable.ic_testplc),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(56.dp)
-                    .clip(CircleShape)
-            )
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        healthPackage.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        "(${healthPackage.testNames.size} Tests)",
-                        style = MaterialTheme.typography.bodySmall
-                    )
-                }
-                healthPackage.testNames.chunked(2).forEach { names ->
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        names.forEach { testName ->
-                            Text(
-                                "• $testName",
-                                style = MaterialTheme.typography.bodySmall,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                        if (names.size == 1) Spacer(Modifier.weight(1f))
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.End,
-                    verticalAlignment = Alignment.CenterVertically
+            Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.medium)) {
+                CatalogRoundImage(healthPackage.imageUrl, Modifier.size(52.dp))
+                Column(
+                    Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)
                 ) {
-                    Button(
-                        onClick = onClick,
-                        shape = RoundedCornerShape(20.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary),
-                        modifier = Modifier.semantics {
-                            contentDescription = "Book Now for ${healthPackage.name}"
-                        }
-                    ) { Text("Book Now", fontWeight = FontWeight.Bold) }
+                    Row(horizontalArrangement = Arrangement.spacedBy(MaterialTheme.spacing.small)) {
+                        Text(
+                            healthPackage.name,
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                            maxLines = 2
+                        )
+                        Text("(${tests.size} Tests)", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    Text(
+                        text = if (tests.isNotEmpty()) tests.joinToString(", ") else healthPackage.description,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
             }
+            Button(
+                onClick = onClick,
+                modifier = Modifier
+                    .align(Alignment.End)
+                    .width(152.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.secondary)
+            ) { Text("Book Now") }
         }
     }
+}
+
+@Composable
+private fun CatalogRoundImage(imageUrl: String, modifier: Modifier = Modifier) {
+    AsyncImage(
+        model = imageUrl.takeIf(String::isNotBlank) ?: R.drawable.ic_testplc,
+        contentDescription = null,
+        placeholder = painterResource(R.drawable.ic_testplc),
+        error = painterResource(R.drawable.ic_testplc),
+        contentScale = ContentScale.Crop,
+        modifier = modifier
+            .clip(CircleShape)
+            .background(MaterialTheme.colorScheme.secondaryContainer)
+    )
 }
 
 @Composable
@@ -466,11 +515,10 @@ fun NotificationsScreen(
     Scaffold { padding ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            com.example.labcare.ui.components.LabCareHeader(
+            LabCareHeader(
                 title = "Notifications",
                 subtitle = if (unreadCount > 0) "You have $unreadCount unread notifications" else "All caught up!",
                 onBack = onBack,
@@ -483,25 +531,12 @@ fun NotificationsScreen(
                 }
             )
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.End
-            ) {
-                TextButton(onClick = {
-                    viewModel.simulatePushNotification(
-                        title = "New Lab Report Ready",
-                        message = "Your test report for Lipid Profile is now available to download.",
-                        type = "BOOKING"
-                    )
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("Simulate Push Notification")
-                }
-            }
+
 
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(notifications, key = { it.id }) { item ->
@@ -530,7 +565,10 @@ fun NotificationsScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(8.dp)
-                                                .background(MaterialTheme.colorScheme.primary, CircleShape)
+                                                .background(
+                                                    MaterialTheme.colorScheme.primary,
+                                                    CircleShape
+                                                )
                                         )
                                         Spacer(Modifier.width(8.dp))
                                     }
@@ -613,26 +651,29 @@ fun SearchScreen(
     Scaffold { padding ->
         Column(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            com.example.labcare.ui.components.LabCareHeader(
+            LabCareHeader(
                 title = "Search",
-                subtitle = "Search tests and health packages",
                 onBack = onBackClick
             )
             OutlinedTextField(
                 value = query,
                 onValueChange = { query = it },
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp),
                 singleLine = true,
                 shape = RoundedCornerShape(24.dp),
                 placeholder = { Text("Search tests") },
                 leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) }
             )
+
             LazyColumn(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(14.dp)
             ) {
                 items(filtered, key = { it.id }) { test ->
@@ -641,7 +682,11 @@ fun SearchScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onTestSelected(test.id) },
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f))
+                        colors = CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(
+                                alpha = 0.5f
+                            )
+                        )
                     ) {
                         Column(modifier = Modifier.padding(16.dp)) {
                             Text(
@@ -680,4 +725,5 @@ fun SearchScreen(
             }
         }
     }
+
 }

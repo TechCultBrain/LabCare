@@ -5,16 +5,10 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.example.labcare.core.auth.AuthOperationResult
 import com.example.labcare.core.auth.AuthRepository
-import com.example.labcare.data.catalog.UserProfileEntity
-import com.example.labcare.data.catalog.UserProfileRepository
-import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.tasks.await
 
 data class LoginUiState(
     val email: String = "",
@@ -29,7 +23,7 @@ data class LoginUiState(
 
 class LoginViewModel(
     private val authRepository: AuthRepository,
-    private val userProfileRepository: UserProfileRepository
+    private val remoteProfileRepository: com.example.labcare.data.catalog.ProfileRemoteRepository
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(
         LoginUiState(
@@ -117,18 +111,12 @@ class LoginViewModel(
 
     private suspend fun checkAndSyncAdminRole() {
         try {
-            val firestore = FirebaseFirestore.getInstance()
-            val currentUser = FirebaseAuth.getInstance().currentUser
-            if (currentUser != null) {
-                val uid = currentUser.uid
-                val userDocRef = firestore.collection("users").document(uid)
-                val docSnapshot = userDocRef.get().await()
-                val remoteIsAdmin = docSnapshot.getBoolean("isAdmin") == true
-
-                val profile = userProfileRepository.observeProfile().first() ?: UserProfileEntity()
-                userProfileRepository.saveProfile(profile.copy(isAdmin = remoteIsAdmin))
-            }
-        } catch (_: Exception) {}
+            remoteProfileRepository.syncAdminRole()
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            _uiState.update { it.copy(errorMessage = error.message ?: "Could not refresh profile permissions.") }
+        }
     }
 
     fun validate(): Boolean {

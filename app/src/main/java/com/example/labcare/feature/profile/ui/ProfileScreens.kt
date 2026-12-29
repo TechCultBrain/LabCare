@@ -97,20 +97,16 @@ fun ProfileScreen(
     viewModel: ProfileViewModel = koinViewModel()
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    val uploadError by viewModel.uploadError.collectAsStateWithLifecycle()
-    val isUploadingImage by viewModel.isUploadingImage.collectAsStateWithLifecycle()
-    val photoPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null) viewModel.uploadProfileImage(uri)
-    }
     androidx.compose.runtime.LaunchedEffect(viewModel) {
         viewModel.refreshAdminRole()
     }
     var editing by remember { mutableStateOf(false) }
 
-    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 20.dp)) {
+    Column(modifier = Modifier.fillMaxSize().padding(horizontal = 16.dp)) {
         com.example.labcare.ui.components.LabCareHeader(
             title = "My Profile",
-            subtitle = "Personal details",
+            subtitle = profile?.lastActivity?.takeIf(String::isNotBlank)?.let { "Last activity: $it" }
+                ?: "Add details to  your profile",
             leadingIcon = painterResource(R.drawable.user_profile_svgrepo_com),
             leadingIconDescription = "My Profile"
         )
@@ -121,31 +117,13 @@ fun ProfileScreen(
                 ,
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Spacer(Modifier.height(4.dp))
-            Column(
+           /* Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(vertical = 6.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                AsyncImage(
-                    model = profile?.profileImageUrl?.takeIf(String::isNotBlank),
-                    contentDescription = "Profile photo. Tap to change",
-                    placeholder = painterResource(R.drawable.ic_avatar_plc),
-                    error = painterResource(R.drawable.ic_avatar_plc),
-                    fallback = painterResource(R.drawable.ic_avatar_plc),
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier
-                        .size(112.dp)
-                        .clip(CircleShape)
-                        .clickable(enabled = !isUploadingImage) { photoPicker.launch("image/*") }
-                )
-                TextButton(
-                    onClick = { photoPicker.launch("image/*") },
-                    enabled = !isUploadingImage
-                ) { Text(if (isUploadingImage) "Uploading photo…" else "Change photo") }
-                uploadError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
                 Text(
                     profile?.name?.takeIf(String::isNotBlank) ?: "Your Profile",
                     style = MaterialTheme.typography.headlineSmall,
@@ -158,7 +136,8 @@ fun ProfileScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-
+*/
+            Spacer(modifier = Modifier.height(4.dp))
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(16.dp),
@@ -322,13 +301,20 @@ private fun EditProfileDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Edit bio details", style = MaterialTheme.typography.titleMedium) },
+        shape = RoundedCornerShape(28.dp),
+        containerColor = MaterialTheme.colorScheme.surface,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text("Edit bio details", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
+                Text("Keep your health profile up to date", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+        },
         text = {
             Column(
                 modifier = Modifier
                     .heightIn(max = 520.dp)
                     .verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+                verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
                 OutlinedTextField(
                     value = name,

@@ -106,6 +106,10 @@ private data object NotificationsRoute : AppRoute {
     override val title = "Notifications"
 }
 
+private data class AdminOrderDetailsRoute(val orderId: String) : AppRoute {
+    override val title = "Order details"
+}
+
 private data object AdminRoute : AppRoute {
     override val title = "Admin"
 }
@@ -311,8 +315,15 @@ fun AppNavHost(authRepository: AuthRepository) {
                 val adminViewModel: AdminViewModel = koinViewModel()
                 val catalogTests by adminViewModel.tests.collectAsStateWithLifecycle()
 
+                entry<AdminOrderDetailsRoute> { route ->
+                    com.example.labcare.feature.admin.ui.OrderDetailsRoute(
+                        orderId = route.orderId,
+                        onBack = { backStack.removeLastOrNull() }
+                    )
+                }
                 entry<AdminRoute> {
                     AdminScreen(
+                        onOpenOrder = { navigate(AdminOrderDetailsRoute(it)) },
                         onBack = { backStack.removeLastOrNull() },
                         onAddTest = {
                             selectedTestToEdit = null
@@ -337,9 +348,6 @@ fun AppNavHost(authRepository: AuthRepository) {
                 entry<AddEditTestRoute> {
                     AddEditTestScreen(
                         testToEdit = selectedTestToEdit,
-                        onSave = { test ->
-                            adminViewModel.saveTest(test)
-                        },
                         onBack = { backStack.removeLastOrNull() }
                     )
                 }
@@ -348,9 +356,6 @@ fun AppNavHost(authRepository: AuthRepository) {
                     AddEditPackageScreen(
                         packageToEdit = selectedPackageToEdit,
                         availableTests = catalogTests,
-                        onSave = { pkg ->
-                            adminViewModel.savePackage(pkg)
-                        },
                         onBack = { backStack.removeLastOrNull() }
                     )
                 }

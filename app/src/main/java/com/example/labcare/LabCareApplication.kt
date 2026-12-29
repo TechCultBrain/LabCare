@@ -26,6 +26,9 @@ import com.example.labcare.data.catalog.HomeContentRepository
 import com.example.labcare.data.catalog.HomeContentRepositoryImpl
 import com.example.labcare.feature.home.ui.HomeViewModel
 import com.example.labcare.feature.admin.ui.AdminViewModel
+import com.example.labcare.feature.admin.ui.CatalogEditorViewModel
+import com.example.labcare.feature.admin.ui.OrdersViewModel
+import com.example.labcare.feature.admin.ui.OrderDetailsViewModel
 import com.example.labcare.feature.profile.ui.ProfileViewModel
 import com.example.labcare.feature.catalog.ui.tests.TestCatalogViewModel
 import com.example.labcare.feature.cart.ui.CartViewModel
@@ -54,6 +57,9 @@ private val appModule = module {
     viewModelOf(::MyHealthViewModel)
     viewModelOf(::NotificationViewModel)
     viewModelOf(::AdminViewModel)
+    viewModelOf(::CatalogEditorViewModel)
+    viewModelOf(::OrdersViewModel)
+    viewModelOf(::OrderDetailsViewModel)
     single {
         Room.databaseBuilder(androidContext(), LabCareDatabase::class.java, "labcare.db")
             .addMigrations(
@@ -78,10 +84,24 @@ private val appModule = module {
     single { HealthReadingRepository(get<LabCareDatabase>().healthReadingDao()) }
     single { NotificationRepository(get<LabCareDatabase>().notificationDao()) }
     single<TestCatalogRepository> { TestCatalogRepositoryImpl(get()) }
+    single<com.example.labcare.data.catalog.OrderRepository> {
+        com.example.labcare.data.catalog.FirestoreOrderRepository(
+            androidContext(),
+            com.google.firebase.firestore.FirebaseFirestore.getInstance(),
+            com.google.firebase.storage.FirebaseStorage.getInstance()
+        )
+    }
     single<CartRepository> { RoomCartRepository(get(), get()) }
     single<BookingRepository> { RoomBookingRepository(get()) }
     single<HomeContentRepository> { HomeContentRepositoryImpl(get()) }
     single<UserProfileRepository> { RoomUserProfileRepository(get()) }
+    single<com.example.labcare.data.catalog.ProfileRemoteRepository> {
+        com.example.labcare.data.catalog.FirebaseProfileRemoteRepository(
+            com.google.firebase.auth.FirebaseAuth.getInstance(),
+            com.google.firebase.firestore.FirebaseFirestore.getInstance(),
+            com.google.firebase.storage.FirebaseStorage.getInstance(), get()
+        )
+    }
     single<AuthSessionStore> { SharedPreferencesAuthRepository(get()) }
     single<AuthRepository> { FirebaseAuthRepository(get(), get()) }
 }

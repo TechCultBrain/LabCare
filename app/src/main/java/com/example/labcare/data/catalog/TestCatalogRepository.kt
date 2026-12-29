@@ -3,8 +3,6 @@ package com.example.labcare.data.catalog
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.auth.FirebaseAuth
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.callbackFlow
-import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.tasks.await
 
 sealed interface SyncResult {
@@ -21,8 +19,6 @@ interface TestCatalogRepository {
     suspend fun removeFromSelectedTests(testId: String)
     suspend fun saveTest(test: TestEntity): SyncResult
     suspend fun deleteTest(testId: String): SyncResult
-    fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>>
-    suspend fun updateOrderStatus(orderId: String, itemType: String, itemId: String, status: String): SyncResult
 }
 
 class TestCatalogRepositoryImpl(
@@ -95,85 +91,74 @@ class TestCatalogRepositoryImpl(
         }
     }
 
-    override fun observeCheckoutOrderItems(): Flow<List<CheckoutOrderItemEntity>> = callbackFlow {
-        val registration = firestore.collectionGroup("orders").addSnapshotListener { snapshot, error ->
-            if (error != null) {
-                close(error)
-                return@addSnapshotListener
-            }
-            if (snapshot == null) return@addSnapshotListener
-            val items = snapshot.documents.flatMap { order ->
-                (order.get("items") as? List<*>)?.mapNotNull { raw ->
-                    val item = raw as? Map<*, *> ?: return@mapNotNull null
-                    val itemId = item["itemId"] as? String ?: return@mapNotNull null
-                    val itemType = item["itemType"] as? String ?: return@mapNotNull null
-                    CheckoutOrderItemEntity(
-                        orderId = order.id,
-                        itemId = itemId,
-                        itemType = itemType,
-                        name = item["name"] as? String ?: "",
-                        description = item["description"] as? String ?: "",
-                        priceInPaise = (item["priceInPaise"] as? Number)?.toLong() ?: 0L,
-                        status = item["status"] as? String ?: "BOOKED"
-                    )
-                }.orEmpty()
-            }
-            trySend(items)
-        }
-        awaitClose { registration.remove() }
-    }
 
-    override suspend fun updateOrderStatus(orderId: String, itemType: String, itemId: String, status: String): SyncResult = try {
-        val order = firestore.collectionGroup("orders").get().await().documents
-            .firstOrNull { it.id == orderId } ?: return SyncResult.Failure("Order not found in Firestore.")
-        firestore.runTransaction { transaction ->
-            val current = transaction.get(order.reference)
-            val items = (current.get("items") as? List<*>)?.mapNotNull { it as? Map<*, *> }.orEmpty()
-            var found = false
-            val updated = items.map { item ->
-                if (item["itemId"] == itemId && item["itemType"] == itemType) {
-                    found = true
-                    item.mapKeys { it.key.toString() } + ("status" to status)
-                } else item.mapKeys { it.key.toString() }
-            }
-            if (!found) error("Order item not found.")
-            transaction.update(order.reference, "items", updated)
-        }.await()
-        SyncResult.Success
-    } catch (e: Exception) {
-        SyncResult.Failure("Failed to update order status: ${e.localizedMessage}")
-    }
 }
 
 class RoomTestCatalogRepository {
     companion object {
         val sampleTests = listOf(
             TestEntity(
-                id = "lipid-profile",
-                name = "Lipid Profile",
+                id = "test_cbc",
+                name = "Complete Blood Count (CBC)",
                 imageUrl = "",
-                description = "Measures cholesterol and triglyceride levels to assess heart health.",
-                parameters = listOf("Total Cholesterol", "HDL Cholesterol", "LDL Cholesterol", "Triglycerides"),
-                costInPaise = 49900,
-                reportAvailableDuration = "4 to 5 hours"
-            ),
-            TestEntity(
-                id = "complete-blood-count",
-                name = "Complete Blood Count",
-                imageUrl = "",
-                description = "Evaluates red cells, white cells, and platelets in your blood.",
-                parameters = listOf("Hemoglobin", "RBC Count", "WBC Count", "Platelet Count"),
+                description = "Evaluates overall health and detects a wide range of disorders, including anemia, infection, and leukemia.",
+                parameters = listOf("Hemoglobin", "Total RBC Count", "WBC Count", "Platelet Count", "PCV", "MCV", "MCH", "MCHC"),
                 costInPaise = 35000,
-                reportAvailableDuration = "6 to 8 hours"
+                reportAvailableDuration = "Within 24 Hours"
             ),
             TestEntity(
-                id = "thyroid-profile",
-                name = "Thyroid Profile",
+                id = "test_thyroid",
+                name = "Thyroid Profile Total (T3, T4, TSH)",
                 imageUrl = "",
-                description = "Checks thyroid hormone levels to support thyroid health assessment.",
-                parameters = listOf("T3", "T4", "TSH"),
+                description = "Measures hormone levels to check how well your thyroid gland is functioning.",
+                parameters = listOf("Total T3", "Total T4", "Thyroid Stimulating Hormone (TSH)"),
                 costInPaise = 55000,
-                reportAvailableDuration = "Within 24 hours"
+                reportAvailableDuration = "Within 24 Hours"
+            ),
+            TestEntity(
+                id = "test_hba1c",
+                name = "HbA1c (Glycated Hemoglobin)",
+                imageUrl = "",
+                description = "Provides an average of your blood sugar levels over the past 3 months for diabetes management.",
+                parameters = listOf("HbA1c", "Estimated Average Glucose (eAG)"),
+                costInPaise = 40000,
+                reportAvailableDuration = "Within 12 Hours"
+            ),
+            TestEntity(
+                id = "test_lipid",
+                name = "Lipid Profile (Cholesterol Test)",
+                imageUrl = "",
+                description = "Assesses risk of cardiovascular disease by measuring total cholesterol, HDL, LDL, and triglycerides.",
+                parameters = listOf("Total Cholesterol", "Triglycerides", "HDL Cholesterol", "LDL Cholesterol", "VLDL Cholesterol", "TC/HDL Ratio"),
+                costInPaise = 50000,
+                reportAvailableDuration = "Within 24 Hours"
+            ),
+            TestEntity(
+                id = "test_lft",
+                name = "Liver Function Test (LFT)",
+                imageUrl = "",
+                description = "Evaluates liver health, detecting inflammation, infection, or damage via various enzymes and proteins.",
+                parameters = listOf("Bilirubin Total", "SGPT (ALT)", "SGOT (AST)", "Alkaline Phosphatase", "Total Protein", "Albumin", "Globulin"),
+                costInPaise = 65000,
+                reportAvailableDuration = "Within 24 Hours"
+            ),
+            TestEntity(
+                id = "test_kft",
+                name = "Kidney Function Test (KFT)",
+                imageUrl = "",
+                description = "Assesses how well your kidneys are filtering waste products from your blood.",
+                parameters = listOf("Serum Creatinine", "Blood Urea Nitrogen (BUN)", "Uric Acid", "Serum Calcium", "Sodium", "Potassium", "Chloride"),
+                costInPaise = 60000,
+                reportAvailableDuration = "Within 24 Hours"
+            ),
+            TestEntity(
+                id = "test_vit_db12",
+                name = "Vitamin D & B12 Combo",
+                imageUrl = "",
+                description = "Checks essential vitamin levels crucial for bone strength, energy, immunity, and nerve function.",
+                parameters = listOf("25-OH Vitamin D", "Vitamin B12 (Cyanocobalamin)"),
+                costInPaise = 120000,
+                reportAvailableDuration = "Within 36 Hours"
             )
         )
     }
@@ -325,31 +310,40 @@ class RoomHomeContentRepository {
         )
         val samplePackages = listOf(
             PackageEntity(
-                id = "wellness-basic",
-                name = "Basic Wellness",
-                description = "A set of routine tests for a general health overview.",
+                id = "pkg_full_body",
+                name = "Comprehensive Full Body Health Checkup",
+                description = "Essential 75+ parameter health screening covering vital organs, diabetes, thyroid, vitamins, and cardiac markers.",
                 imageUrl = "",
-                testNames = listOf("Complete Blood Count", "Lipid Profile"),
-                costInPaise = 79900,
-                reportAvailableDuration = "Within 24 hours"
+                testNames = listOf("Complete Blood Count", "Lipid Profile", "Liver Function Test", "Kidney Function Test", "Thyroid Profile", "HbA1c", "Vitamin D", "Vitamin B12", "Iron Profile"),
+                costInPaise = 249900,
+                reportAvailableDuration = "24-48 Hours"
             ),
             PackageEntity(
-                id = "heart-care",
-                name = "Heart Care",
-                description = "A focused collection of tests for heart health markers.",
+                id = "pkg_urban_smart",
+                name = "Urban Executive Health Package",
+                description = "Designed for busy urban lifestyles, covering stress markers, cardiac risk, diabetic screening, and complete organ panels.",
                 imageUrl = "",
-                testNames = listOf("Lipid Profile", "Blood Glucose"),
+                testNames = listOf("Lipid Profile", "Liver Function Test", "Kidney Function Test", "HbA1c", "Thyroid Profile", "CBC", "Urine Routine"),
+                costInPaise = 149900,
+                reportAvailableDuration = "24 Hours"
+            ),
+            PackageEntity(
+                id = "pkg_diabetic_care",
+                name = "Diabetic Care & Monitoring Package",
+                description = "Specialized package for tracking blood sugar control, kidney function, and lipid profile for diabetic individuals.",
+                imageUrl = "",
+                testNames = listOf("HbA1c", "Fasting Blood Sugar", "Lipid Profile", "Kidney Function Test", "Urine Microalbumin"),
                 costInPaise = 99900,
-                reportAvailableDuration = "Within 24 hours"
+                reportAvailableDuration = "24 Hours"
             ),
             PackageEntity(
-                id = "thyroid-care",
-                name = "Thyroid Care",
-                description = "Tests that help review common thyroid markers.",
+                id = "pkg_women_wellness",
+                name = "Women Wellness & Hormone Panel",
+                description = "Targeted health screening for women covering thyroid, iron deficiency, vitamins, and general hematology.",
                 imageUrl = "",
-                testNames = listOf("Thyroid Profile", "Complete Blood Count"),
-                costInPaise = 89900,
-                reportAvailableDuration = "Within 24 hours"
+                testNames = listOf("Complete Blood Count", "Thyroid Profile", "Vitamin D & B12", "Iron Profile (Ferritin)", "Calcium"),
+                costInPaise = 179900,
+                reportAvailableDuration = "24-36 Hours"
             )
         )
     }

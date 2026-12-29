@@ -79,14 +79,13 @@ fun PackageListScreen(
     Column(modifier = Modifier.fillMaxSize()) {
         com.example.labcare.ui.components.LabCareHeader(
             title = "Package Lists",
-            subtitle = "List all the packages",
             onBack = onBack
         )
 
         Row(
             modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth().padding(horizontal = 16.dp)
+                ,
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -103,7 +102,7 @@ fun PackageListScreen(
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 16.dp),
+            contentPadding = PaddingValues(vertical = 16.dp, horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             items(visiblePackages, key = { it.id }) { healthPackage ->

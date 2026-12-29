@@ -62,7 +62,10 @@ data class CheckoutOrderItemEntity(
     val reportReadyAtEpochMillis: Long? = null,
     val expectedReportAtEpochMillis: Long? = null,
     val reportUri: String? = null
-)
+) {
+    @androidx.room.Ignore
+    var orderCreatedAtEpochMillis: Long = 0L
+}
 
 @Entity(tableName = "lab_packages")
 data class PackageEntity(

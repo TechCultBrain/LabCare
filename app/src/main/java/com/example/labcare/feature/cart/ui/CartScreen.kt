@@ -44,6 +44,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.labcare.R
 import com.example.labcare.data.catalog.CartItem
 import com.example.labcare.data.catalog.CartItemType
+import com.example.labcare.ui.components.LabCareHeader
 import org.koin.androidx.compose.koinViewModel
 
 @Composable
@@ -57,40 +58,21 @@ fun CartScreen(viewModel: CartViewModel = koinViewModel()) {
     Column(modifier = Modifier
         .fillMaxSize()
         .padding(horizontal = 16.dp)) {
+        LabCareHeader(
+            title = "My Cart",
+            subtitle =  if (items.isEmpty()) "No items" else  "${items.size} items",
 
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(64.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(R.drawable.ic_shopping_cart),
-                contentDescription = "LabCare",
-                modifier = Modifier.size(44.dp)
+            leadingIcon = painterResource(R.drawable.ic_shopping_cart),
+            leadingIconDescription = "LabCare",
+
             )
-            Spacer(Modifier.width(10.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "My cart",
-                    fontSize = 20.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = MaterialTheme.colorScheme.onSurface
-                )
-                Text(
-                    if (items.isEmpty()) "No items" else  "${items.size} items",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
 
-        }
+
         Spacer(modifier = Modifier.height(16.dp))
 
         if (items.isEmpty()) {
             Box(modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth(), contentAlignment = Alignment.Center) {
+                .fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(
                         Icons.Outlined.ShoppingCart,
@@ -108,7 +90,6 @@ fun CartScreen(viewModel: CartViewModel = koinViewModel()) {
             }
         } else {
             LazyColumn(
-                modifier = Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items, key = { "${it.type}:${it.id}" }) { item ->
@@ -123,9 +104,11 @@ fun CartScreen(viewModel: CartViewModel = koinViewModel()) {
                 shape = RoundedCornerShape(20.dp),
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
             ) {
-                Column(modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
                     Button(
                         onClick = { showConfirmation = true },
                         modifier = Modifier.fillMaxWidth(),
@@ -133,7 +116,10 @@ fun CartScreen(viewModel: CartViewModel = koinViewModel()) {
                         shape = RoundedCornerShape(14.dp)
                     ) {
                         if (isCheckingOut) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp)
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(18.dp),
+                                strokeWidth = 2.dp
+                            )
                             Text("Saving order…", modifier = Modifier.padding(start = 8.dp))
                         } else {
                             Text("Continue to checkout")
@@ -142,7 +128,8 @@ fun CartScreen(viewModel: CartViewModel = koinViewModel()) {
                 }
             }
         }
-    }
+        }
+
 
     if (showConfirmation) {
         AlertDialog(
